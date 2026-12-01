@@ -8,7 +8,7 @@ from .models import ProcessingResult, QualityReport, Snapshot, StageResult, cano
 try:
     __version__ = _package_version("unicare-align")
 except PackageNotFoundError:
-    __version__ = "0.3.0.dev1"
+    __version__ = "0.3.0"
 from .quality import (
     DIMENSIONS as QUALITY_DIMENSIONS,
     AccuracyReferenceProvider,
