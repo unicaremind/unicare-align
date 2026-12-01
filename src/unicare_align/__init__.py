@@ -86,6 +86,7 @@ from .parsing import (
     hl7v2_to_fhir,
     parse_csv_records,
     parse_hl7v2,
+    parse_hl7v2_ordered,
     parse_payload,
     records_from_json,
     records_to_fhir_observations,
@@ -191,6 +192,15 @@ from .timeline import (
     TimelineEvent,
     build_patient_timelines,
     extract_leakage_free_window,
+)
+from .fhir_bundle import (
+    FHIR_BUNDLE_RULES_VERSION,
+    SUPPORTED_BUNDLE_TYPES,
+    BundleValidationReport,
+    build_fhir_bundle,
+    iter_fhir_ndjson,
+    validate_fhir_bundle_references,
+    write_fhir_ndjson,
 )
 
 __all__ = [
@@ -370,4 +380,12 @@ __all__ = [
     "TimelineEvent",
     "build_patient_timelines",
     "extract_leakage_free_window",
+    "parse_hl7v2_ordered",
+    "FHIR_BUNDLE_RULES_VERSION",
+    "SUPPORTED_BUNDLE_TYPES",
+    "BundleValidationReport",
+    "build_fhir_bundle",
+    "iter_fhir_ndjson",
+    "validate_fhir_bundle_references",
+    "write_fhir_ndjson",
 ]

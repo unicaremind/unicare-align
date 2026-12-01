@@ -18,7 +18,8 @@ from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
 from .contracts import WIRE_VALIDATORS, batch_standardization_to_dict, validate_wire_payload
 from .drift import BaselineProfile, build_baseline_profile, detect_drift
 from .engine import DataEngine
-from .parsing import hl7v2_to_fhir, parse_hl7v2
+from .fhir_bundle import SUPPORTED_BUNDLE_TYPES, build_fhir_bundle, write_fhir_ndjson
+from .parsing import hl7v2_to_fhir, parse_hl7v2, parse_hl7v2_ordered
 from .quality import ColumnQualitySpec, DatasetQualitySpec, QualityAccumulator
 from .schemas import list_schemas, load_schema
 from .linkage import default_patient_linkage_config, link_records
@@ -84,13 +85,18 @@ def _cmd_schemas(args: argparse.Namespace) -> int:
 
 def _cmd_hl7_to_fhir(args: argparse.Namespace) -> int:
     raw = _read_text(args.input)
-    parsed = parse_hl7v2(raw)
+    parsed = parse_hl7v2_ordered(raw) if args.profile == "fhir-r4-v2" else parse_hl7v2(raw)
     resources = hl7v2_to_fhir(
         parsed,
         profile=args.profile,
         default_timezone=args.default_timezone,
     )
-    _emit_json(resources)
+    if args.ndjson:
+        sys.stdout.write(write_fhir_ndjson(resources))
+    elif args.bundle:
+        _emit_json(build_fhir_bundle(resources, bundle_type=args.bundle))
+    else:
+        _emit_json(resources)
     return 0
 
 
@@ -246,6 +252,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_hl7.add_argument("input", help="Path to HL7 v2 file or '-' for stdin")
     p_hl7.add_argument("--profile", default=RECOMMENDED_PROFILES["parsing"], help="Parsing profile (default: fhir-r4-v2)")
     p_hl7.add_argument("--default-timezone", default=None, help="Timezone offset for naive HL7 datetimes (e.g. +08:00)")
+    p_hl7.add_argument("--bundle", choices=SUPPORTED_BUNDLE_TYPES, default=None, help="Wrap output in a FHIR R4 Bundle")
+    p_hl7.add_argument("--ndjson", action="store_true", help="Emit FHIR NDJSON (one resource per line)")
     p_hl7.set_defaults(func=_cmd_hl7_to_fhir)
 
     p_std = sub.add_parser("standardize", help="Standardize JSON/JSONL records")

@@ -99,6 +99,35 @@ def parse_hl7v2(raw_message: str) -> dict[str, Any]:
     }
 
 
+def parse_hl7v2_ordered(raw_message: str) -> dict[str, Any]:
+    """Like ``parse_hl7v2``, plus ``ordered_segments`` preserving segment order.
+
+    Preserving order enables ``fhir-r4-v2`` to bind each ``OBX`` to its preceding
+    ``OBR`` (for multi-panel reports) and each ``NTE`` to its immediately
+    preceding ``OBX``, without altering ``parse_hl7v2`` legacy pin digests.
+    """
+    lines = [line for line in re.split(r"\r?\n|\r", raw_message.strip()) if line]
+    segments: dict[str, list[list[str]]] = {}
+    ordered: list[tuple[str, list[str]]] = []
+    for line in lines:
+        fields = line.split("|")
+        name = fields[0].strip()
+        if not name:
+            continue
+        segments.setdefault(name, []).append(fields)
+        ordered.append((name, fields))
+    message_type = ""
+    msh = segments.get("MSH", [])
+    if msh and len(msh[0]) > 8:
+        message_type = msh[0][8]
+    return {
+        "message_type": message_type,
+        "segments": segments,
+        "segment_count": len(ordered),
+        "ordered_segments": ordered,
+    }
+
+
 def parse_payload(detected_format: str, input_data: Any) -> tuple[Any, list[dict[str, Any]]]:
     """Parse ``input_data`` in ``detected_format``; return (parsed_data, records).
 
@@ -314,6 +343,9 @@ _ORC_STATUS = {
     "A": "active", "IP": "active", "SC": "active", "CM": "completed",
     "CA": "cancelled", "DC": "cancelled", "HD": "on-hold", "ER": "entered-in-error",
 }
+# AL1-4 allergy severity -> AllergyIntolerance.criticality
+_AL1_CRITICALITY = {"SV": "high", "MI": "low", "MO": "low", "U": "unable-to-assess"}
+_ALLERGY_CLINICAL_STATUS = "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical"
 
 
 class _Encoding:
@@ -596,8 +628,32 @@ def _hl7v2_to_fhir_r4(parsed_hl7: Any, default_timezone: str | None) -> list[dic
         observations.append(observation)
         resources.append(observation)
 
-    # NTE-3 notes attached to the last Observation (when present)
-    if observations:
+    # Positional OBX/NTE attribution when ordered_segments is available
+    ordered_segments = parsed_hl7.get("ordered_segments") if isinstance(parsed_hl7, dict) else None
+    obr_obs_refs: dict[int, list[dict[str, str]]] = {}
+    if isinstance(ordered_segments, list):
+        current_obr_idx: int | None = None
+        current_obx_idx: int | None = None
+        seen_obrs = 0
+        seen_obxs = 0
+        for seg_name, seg_fields in ordered_segments:
+            if seg_name == "OBR":
+                seen_obrs += 1
+                current_obr_idx = seen_obrs
+                current_obx_idx = None
+            elif seg_name == "OBX":
+                seen_obxs += 1
+                current_obx_idx = seen_obxs - 1
+                if current_obr_idx is not None and current_obx_idx < len(observations):
+                    obr_obs_refs.setdefault(current_obr_idx, []).append(
+                        {"reference": f"Observation/{observations[current_obx_idx]['id']}"}
+                    )
+            elif seg_name == "NTE" and current_obx_idx is not None and current_obx_idx < len(observations):
+                note_text = enc.unescape(_field_raw(seg_fields, 3)).strip()
+                if note_text:
+                    observations[current_obx_idx].setdefault("note", []).append({"text": note_text})
+    elif observations:
+        # Fallback when parsed via legacy parse_hl7v2() without ordered_segments
         notes = []
         for nte in segments.get("NTE", []):
             note_text = enc.unescape(_field_raw(nte, 3)).strip()
@@ -654,9 +710,51 @@ def _hl7v2_to_fhir_r4(parsed_hl7: Any, default_timezone: str | None) -> list[dic
         issued = _fhir_datetime(_comp(_first_components(enc, obr, 22), 0), default_timezone)
         if issued and "T" in issued:
             report["issued"] = issued
-        if len(obr_list) == 1 and observations:
+        if isinstance(ordered_segments, list):
+            if index in obr_obs_refs:
+                report["result"] = obr_obs_refs[index]
+        elif len(obr_list) == 1 and observations:
             report["result"] = [{"reference": f"Observation/{obs['id']}"} for obs in observations]
         resources.append(report)
+
+    # AL1 allergy segments -> FHIR AllergyIntolerance resources
+    for index, al1 in enumerate(segments.get("AL1", []), start=1):
+        allergy: dict[str, Any] = {
+            "resourceType": "AllergyIntolerance",
+            "id": f"allergy-{index}",
+            "clinicalStatus": {"coding": [{"system": _ALLERGY_CLINICAL_STATUS, "code": "active"}]},
+            "code": _coding(_first_components(enc, al1, 3)),
+            "patient": {"reference": f"Patient/{patient_ref}"},
+        }
+        sev = enc.unescape(_field_raw(al1, 4)).strip().upper()
+        if sev in _AL1_CRITICALITY:
+            allergy["criticality"] = _AL1_CRITICALITY[sev]
+        reactions = [enc.unescape(r).strip() for r in enc.repetitions(_field_raw(al1, 5)) if enc.unescape(r).strip()]
+        if reactions:
+            allergy["reaction"] = [{"manifestation": [{"text": rx}]} for rx in reactions]
+        if encounter_ref:
+            allergy["encounter"] = {"reference": f"Encounter/{encounter_ref}"}
+        resources.append(allergy)
+
+    # PR1 procedure segments -> FHIR Procedure resources
+    for index, pr1 in enumerate(segments.get("PR1", []), start=1):
+        proc_code = _coding(_first_components(enc, pr1, 3))
+        proc_desc = enc.unescape(_field_raw(pr1, 4)).strip()
+        if proc_desc and "text" not in proc_code:
+            proc_code["text"] = proc_desc
+        procedure: dict[str, Any] = {
+            "resourceType": "Procedure",
+            "id": f"procedure-{index}",
+            "status": "completed",
+            "code": proc_code,
+            "subject": {"reference": f"Patient/{patient_ref}"},
+        }
+        if encounter_ref:
+            procedure["encounter"] = {"reference": f"Encounter/{encounter_ref}"}
+        performed = _fhir_datetime(_comp(_first_components(enc, pr1, 5), 0), default_timezone)
+        if performed:
+            procedure["performedDateTime"] = performed
+        resources.append(procedure)
 
     # RXE (+ paired ORC) pharmacy order segments -> FHIR MedicationRequest resources
     orc_list = segments.get("ORC", [])

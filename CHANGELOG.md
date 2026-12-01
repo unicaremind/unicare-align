@@ -6,6 +6,19 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+### Added
+- **FHIR R4 Bundle & NDJSON streaming** (`unicare_align.fhir_bundle`):
+  `build_fhir_bundle()` (`collection`/`transaction`/`batch`/`document`/`searchset`),
+  `validate_fhir_bundle_references()`, `iter_fhir_ndjson()`, `write_fhir_ndjson()`,
+  and CLI `hl7-to-fhir --bundle` / `--ndjson`.
+- **HL7 v2 multi-OBR positional attribution & clinical segments**:
+  `parse_hl7v2_ordered()` for positional `OBR` → `OBX`/`NTE` binding, plus
+  `AL1` → `AllergyIntolerance` and `PR1` → `Procedure` in `fhir-r4-v2`.
+- **Scale & memory guardrails**:
+  `LinkageConfig.blocking_schemes` (multi-pass deduplicated blocking) and
+  `max_block_size` (`LinkageReport.skipped_blocks`), plus
+  `QualityAccumulator(..., max_unique_tracked=...)` high-cardinality cap.
+
 ## [1.0.0] - 2026-12-01
 
 First stable `1.0.0` release of `unicare-align` — zero-dependency,

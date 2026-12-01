@@ -173,6 +173,8 @@ class LinkageConfig:
 
     record_id_field: str = "record_id"
     blocking_fields: tuple[str, ...] = ()
+    blocking_schemes: tuple[tuple[str, ...], ...] = ()
+    max_block_size: int | None = None
     rules: tuple[LinkageFieldRule, ...] = ()
     auto_merge_threshold: float = 0.85
     review_threshold: float = 0.65
@@ -187,6 +189,8 @@ class LinkageConfig:
             raise ValueError("thresholds must satisfy 0.0 <= review_threshold <= auto_merge_threshold <= 1.0")
         if self.missing_field_policy not in ("ignore", "penalize"):
             raise ValueError("missing_field_policy must be 'ignore' or 'penalize'")
+        if self.max_block_size is not None and (isinstance(self.max_block_size, bool) or self.max_block_size < 2):
+            raise ValueError("max_block_size must be an integer >= 2")
 
 
 @dataclass(frozen=True)
@@ -241,9 +245,10 @@ class LinkageReport:
     record_to_cluster: Mapping[str, str]
     report_digest: str
     rules_version: str = LINKAGE_RULES_VERSION
+    skipped_blocks: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        payload = {
             "record_count": self.record_count,
             "candidate_pairs_evaluated": self.candidate_pairs_evaluated,
             "match_count": len(self.matches),
@@ -256,6 +261,9 @@ class LinkageReport:
             "report_digest": self.report_digest,
             "rules_version": self.rules_version,
         }
+        if self.skipped_blocks:
+            payload["skipped_blocks"] = [dict(b) for b in self.skipped_blocks]
+        return payload
 
 
 def _block_key(record: Mapping[str, Any], blocking_fields: tuple[str, ...]) -> str:
@@ -309,24 +317,42 @@ def link_records(
     # Deterministic order by record_id
     indexed.sort(key=lambda item: item[0])
 
-    # Partition into blocks
+    # Partition into blocks (single blocking_fields or multi-pass blocking_schemes)
+    schemes: tuple[tuple[str, ...], ...] = (
+        config.blocking_schemes if config.blocking_schemes else (config.blocking_fields,)
+    )
     blocks: dict[str, list[tuple[str, Mapping[str, Any]]]] = {}
-    for item in indexed:
-        bkey = _block_key(item[1], config.blocking_fields)
-        blocks.setdefault(bkey, []).append(item)
+    for s_idx, scheme in enumerate(schemes):
+        prefix = f"s{s_idx}:" if len(schemes) > 1 else ""
+        for item in indexed:
+            bkey = prefix + _block_key(item[1], scheme)
+            blocks.setdefault(bkey, []).append(item)
 
     uf = _UnionFind([rec_id for rec_id, _ in indexed])
     matches: list[MatchPair] = []
     reviews: list[MatchPair] = []
+    skipped_blocks: list[dict[str, Any]] = []
+    evaluated_pairs: set[tuple[str, str]] = set()
     candidate_pairs = 0
 
     for bkey in sorted(blocks):
         bucket = blocks[bkey]
         n = len(bucket)
+        if config.max_block_size is not None and n > config.max_block_size:
+            skipped_blocks.append({
+                "block_key": bkey,
+                "size": n,
+                "max_block_size": config.max_block_size,
+            })
+            continue
         for i in range(n):
             left_id, left_row = bucket[i]
             for j in range(i + 1, n):
                 right_id, right_row = bucket[j]
+                pair_key = (left_id, right_id) if left_id < right_id else (right_id, left_id)
+                if pair_key in evaluated_pairs:
+                    continue
+                evaluated_pairs.add(pair_key)
                 candidate_pairs += 1
 
                 field_scores: dict[str, float | None] = {}
@@ -404,6 +430,7 @@ def link_records(
         clusters=tuple(clusters),
         record_to_cluster=record_to_cluster,
         report_digest=digest,
+        skipped_blocks=tuple(skipped_blocks),
     )
 
 

@@ -396,7 +396,14 @@ def validate_lab_unit_receipt_wire(value: Mapping[str, Any]) -> None:
 
 
 def validate_linkage_report_wire(value: Mapping[str, Any]) -> None:
-    _validate_object(value, LINKAGE_REPORT_REQUIRED, "linkage report")
+    if not isinstance(value, Mapping):
+        raise ValueError("linkage report must be an object")
+    missing = sorted(LINKAGE_REPORT_REQUIRED - set(value))
+    if missing:
+        raise ValueError(f"linkage report missing fields: {', '.join(missing)}")
+    extra = sorted(set(value) - (LINKAGE_REPORT_REQUIRED | {"skipped_blocks"}))
+    if extra:
+        raise ValueError(f"linkage report has unexpected fields: {', '.join(extra)}")
     _validate_json(dict(value))
     for field in ("record_count", "candidate_pairs_evaluated", "match_count", "clerical_review_count", "cluster_count"):
         if type(value[field]) is not int or value[field] < 0:

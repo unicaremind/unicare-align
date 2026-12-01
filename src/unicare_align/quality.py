@@ -387,8 +387,13 @@ class QualityAccumulator:
     built over disjoint partitions with the same spec can be combined via ``merge()``.
     """
 
-    def __init__(self, spec: Any) -> None:
+    def __init__(self, spec: Any, *, max_unique_tracked: int | None = None) -> None:
+        if max_unique_tracked is not None and (
+            isinstance(max_unique_tracked, bool) or not isinstance(max_unique_tracked, int) or max_unique_tracked < 1
+        ):
+            raise ValueError("max_unique_tracked must be a positive integer")
         self._spec = spec
+        self._max_unique_tracked = max_unique_tracked
         self._row_count = 0
         self._required_cols = [c.name for c in spec.columns if c.required]
         self._comp_non_null = {name: 0 for name in self._required_cols}
@@ -396,6 +401,7 @@ class QualityAccumulator:
         self._unique_cols = [c.name for c in spec.columns if c.unique]
         self._unique_total = {name: 0 for name in self._unique_cols}
         self._unique_seen: dict[str, set[Any]] = {name: set() for name in self._unique_cols}
+        self._unique_capped: dict[str, bool] = {name: False for name in self._unique_cols}
 
         self._range_cols = [c for c in spec.columns if c.min_value is not None or c.max_value is not None]
         self._range_total = {c.name: 0 for c in self._range_cols}
@@ -430,7 +436,11 @@ class QualityAccumulator:
                 val = row.get(name)
                 if not _is_null(val):
                     self._unique_total[name] += 1
-                    self._unique_seen[name].add(val)
+                    seen = self._unique_seen[name]
+                    if self._max_unique_tracked is None or val in seen or len(seen) < self._max_unique_tracked:
+                        seen.add(val)
+                    else:
+                        self._unique_capped[name] = True
             for col in self._range_cols:
                 num = _coerce_number(row.get(col.name))
                 if num is None:
@@ -476,7 +486,17 @@ class QualityAccumulator:
             self._comp_non_null[name] += other._comp_non_null[name]
         for name in self._unique_cols:
             self._unique_total[name] += other._unique_total[name]
-            self._unique_seen[name].update(other._unique_seen[name])
+            if other._unique_capped.get(name):
+                self._unique_capped[name] = True
+            seen = self._unique_seen[name]
+            if self._max_unique_tracked is None:
+                seen.update(other._unique_seen[name])
+            else:
+                for val in other._unique_seen[name]:
+                    if val in seen or len(seen) < self._max_unique_tracked:
+                        seen.add(val)
+                    else:
+                        self._unique_capped[name] = True
         for col in self._range_cols:
             self._range_total[col.name] += other._range_total[col.name]
             self._range_in[col.name] += other._range_in[col.name]
@@ -520,8 +540,13 @@ class QualityAccumulator:
                 name: (len(self._unique_seen[name]) / self._unique_total[name]) if self._unique_total[name] else 1.0
                 for name in self._unique_cols
             }
+            uniq_details: dict[str, Any] = {"per_column": per_col}
+            capped = [name for name in self._unique_cols if self._unique_capped.get(name)]
+            if capped:
+                uniq_details["capped_columns"] = capped
+                uniq_details["max_unique_tracked"] = self._max_unique_tracked
             breakdown.append(
-                DimensionScore("uniqueness", (distinct / total) if total else 1.0, total, distinct, {"per_column": per_col})
+                DimensionScore("uniqueness", (distinct / total) if total else 1.0, total, distinct, uniq_details)
             )
 
         if self._range_cols:

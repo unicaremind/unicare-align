@@ -12,12 +12,14 @@ import pytest
 from unicare_align import hl7v2_to_fhir, parse_hl7v2, records_to_fhir_observations
 
 pytest.importorskip("fhir.resources.R4B", reason="conformance needs the [conformance] extra")
+from fhir.resources.R4B.allergyintolerance import AllergyIntolerance  # noqa: E402
 from fhir.resources.R4B.condition import Condition  # noqa: E402
 from fhir.resources.R4B.diagnosticreport import DiagnosticReport  # noqa: E402
 from fhir.resources.R4B.encounter import Encounter  # noqa: E402
 from fhir.resources.R4B.medicationrequest import MedicationRequest  # noqa: E402
 from fhir.resources.R4B.observation import Observation  # noqa: E402
 from fhir.resources.R4B.patient import Patient  # noqa: E402
+from fhir.resources.R4B.procedure import Procedure  # noqa: E402
 
 from test_parsing_fhir_r4 import ADT, V2  # noqa: E402
 
@@ -28,6 +30,8 @@ MODELS = {
     "Condition": Condition,
     "DiagnosticReport": DiagnosticReport,
     "MedicationRequest": MedicationRequest,
+    "AllergyIntolerance": AllergyIntolerance,
+    "Procedure": Procedure,
 }
 # fhir.resources checks datatypes and structure but not required value-set bindings.
 BINDINGS = {
