@@ -1,0 +1,29 @@
+import json
+from pathlib import Path
+
+from unicare_align import (
+    DataEngine,
+    Pipeline,
+    PipelineStage,
+    Snapshot,
+    build_semantic_handoff,
+    handoff_to_dict,
+    processing_result_to_dict,
+)
+
+
+ROOT = Path(__file__).parents[1]
+
+
+def test_schema_documents_match_serialized_contract_shapes():
+    processing_schema = json.loads((ROOT / "schemas/processing-result-0.3.0.json").read_text())
+    handoff_schema = json.loads((ROOT / "schemas/semantic-handoff-0.3.0.json").read_text())
+    result = DataEngine().process(
+        Snapshot("input://1", {"value": 1}),
+        Pipeline("p1", (PipelineStage("copy", lambda value: value),)),
+    )
+    handoff = build_semantic_handoff(result, tenant_id="tenant-a", handoff_id="h1", purpose="replay_support")
+    assert set(processing_result_to_dict(result)) == set(processing_schema["properties"])
+    assert set(handoff_to_dict(handoff)) == set(handoff_schema["properties"])
+    assert processing_schema["properties"]["contract_version"]["const"] == "processing-result-0.3.0"
+    assert handoff_schema["properties"]["source_snapshot_digest"]["pattern"] == "^[0-9a-f]{64}$"

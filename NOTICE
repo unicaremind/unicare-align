@@ -1,0 +1,15 @@
+unicare-align
+Copyright 2026 UniCare Align contributors
+
+This product includes software originally extracted from UniCareOS
+portable data-processing components and licensed under the Apache License,
+Version 2.0.
+
+All test fixtures, sample payloads, and examples distributed in this
+repository are synthetic and not intended for clinical use.
+
+External clinical standards, code systems, and terminology artifacts
+referenced by identifier or mapping logic (including HL7 v2, FHIR R4/R4B,
+LOINC, SNOMED CT, ICD-10, UCUM, and GB/T 2261.1) are not redistributed by
+this package and remain subject to their respective owners' licenses and
+terms.

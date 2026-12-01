@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+      - feature_platform
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package with test and conformance extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[test,conformance]"
+
+      - name: Run unit, contract, and FHIR conformance tests
+        run: python -m pytest -q
+
+  build-and-hygiene:
+    name: Package build & repo hygiene
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Ensure no build artifacts are tracked in Git
+        run: |
+          tracked=$(git ls-files 'build/' 'dist/' ':(glob)**/*.egg-info/**')
+          if [ -n "$tracked" ]; then
+            echo "Build artifacts must not be tracked in Git:"
+            echo "$tracked"
+            exit 1
+          fi
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build
+
+      - name: Verify wheel installs cleanly with zero runtime dependencies
+        run: |
+          python -m venv /tmp/verify-venv
+          /tmp/verify-venv/bin/pip install --no-deps dist/*.whl
+          /tmp/verify-venv/bin/python -c "import unicare_align; assert unicare_align.DataEngine is not None"

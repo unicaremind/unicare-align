@@ -1,0 +1,27 @@
+version: '1.0'
+name: align-ci
+displayName: Align CI
+# Runs the portable engine test suite on every push. A red run must block merge.
+triggers:
+  trigger: auto
+  push:
+    branches:
+      include:
+        - master
+        - feature_platform
+stages:
+  - name: test
+    displayName: Unit and contract tests
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: build@python
+        name: pytest
+        displayName: pytest (Python 3.11)
+        pythonVersion: '3.11'
+        commands:
+          - cd "$WORKSPACE"
+          - python3 -m pip install --upgrade pip
+          - pip3 config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
+          - pip3 install -e ".[test,conformance]"
+          - python3 -m pytest -q

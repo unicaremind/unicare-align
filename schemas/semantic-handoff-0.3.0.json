@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unicare.dev/schemas/semantic-handoff-0.3.0.json",
+  "title": "UniCare Align SemanticHandoffPackage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "handoff_id",
+    "tenant_id",
+    "source_snapshot_ref",
+    "source_snapshot_digest",
+    "output_ref",
+    "schema_digest",
+    "quality_report_ref",
+    "lineage_ref",
+    "purpose",
+    "processing_version",
+    "metadata"
+  ],
+  "properties": {
+    "contract_version": {
+      "const": "semantic-handoff-0.3.0"
+    },
+    "handoff_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_snapshot_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_snapshot_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "output_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of profile-schema-1: schema document and ordered stage validation profiles."
+    },
+    "quality_report_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "lineage_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "purpose": {
+      "type": "string",
+      "minLength": 1
+    },
+    "processing_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  }
+}
