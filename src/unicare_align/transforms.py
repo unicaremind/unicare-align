@@ -18,8 +18,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Mapping, Sequence
 
-TRANSFORM_PROFILES = ("unicareos-transform-v1",)
-TRANSFORM_RULES_VERSION = {"unicareos-transform-v1": "transform-legacy-0.1.0"}
+from .standardization import normalize_boolean
+
+TRANSFORM_PROFILES = ("unicareos-transform-v1", "transform-v2")
+TRANSFORM_RULES_VERSION = {
+    "unicareos-transform-v1": "transform-legacy-0.1.0",
+    "transform-v2": "transform-0.2.0",
+}
 
 _TIMESTAMP_FORMATS = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d", "%Y/%m/%d %H:%M:%S")
 
@@ -39,12 +44,40 @@ def parse_timestamp(value: Any) -> datetime | None:
     return None
 
 
+def _strict_bool(value: Any) -> bool:
+    parsed = normalize_boolean(value)
+    if parsed is None:
+        raise ValueError(f"cannot parse boolean value: {value!r}")
+    return parsed
+
+
+def _strict_int(value: Any) -> int:
+    if isinstance(value, bool):
+        raise ValueError("bool is not a valid integer")
+    return int(value)
+
+
+def _strict_float(value: Any) -> float:
+    if isinstance(value, bool):
+        raise ValueError("bool is not a valid float")
+    return float(value)
+
+
 BUILTIN_TRANSFORMS: dict[str, Callable[[Any], Any]] = {
     "uppercase": lambda x: str(x).upper() if x else None,
     "lowercase": lambda x: str(x).lower() if x else None,
     "trim": lambda x: str(x).strip() if x else None,
     "to_int": lambda x: int(x) if x is not None else None,
     "to_float": lambda x: float(x) if x is not None else None,
+    "to_timestamp": parse_timestamp,
+}
+
+STRICT_BUILTIN_TRANSFORMS: dict[str, Callable[[Any], Any]] = {
+    "uppercase": lambda x: str(x).upper() if x is not None else None,
+    "lowercase": lambda x: str(x).lower() if x is not None else None,
+    "trim": lambda x: str(x).strip() if x is not None else None,
+    "to_int": lambda x: _strict_int(x) if x is not None else None,
+    "to_float": lambda x: _strict_float(x) if x is not None else None,
     "to_timestamp": parse_timestamp,
 }
 
@@ -55,6 +88,16 @@ FIELD_TYPES: dict[str, Callable[[Any], Any]] = {
     "float64": float,
     "float32": float,
     "bool": bool,
+    "timestamp": parse_timestamp,
+}
+
+STRICT_FIELD_TYPES: dict[str, Callable[[Any], Any]] = {
+    "string": str,
+    "int64": _strict_int,
+    "int32": _strict_int,
+    "float64": _strict_float,
+    "float32": _strict_float,
+    "bool": _strict_bool,
     "timestamp": parse_timestamp,
 }
 
@@ -116,6 +159,9 @@ def apply_transform_rules(
     adds or overrides named transform functions; an unknown name raises.
     """
     _validate_profile(profile)
+    is_v2 = profile == "transform-v2"
+    builtins = STRICT_BUILTIN_TRANSFORMS if is_v2 else BUILTIN_TRANSFORMS
+    field_types = STRICT_FIELD_TYPES if is_v2 else FIELD_TYPES
     custom = transforms or {}
     out: dict[str, Any] = {}
     for rule in rules:
@@ -125,13 +171,13 @@ def apply_transform_rules(
                 raise ValueError(f"Required field missing: {rule.source_field} -> {rule.target_field}")
             value = rule.default_value
         if rule.transform_func:
-            func = custom.get(rule.transform_func) or BUILTIN_TRANSFORMS.get(rule.transform_func)
+            func = custom.get(rule.transform_func) or builtins.get(rule.transform_func)
             if func is None:
                 raise ValueError(f"Transform function not found: {rule.transform_func}")
             value = func(value)
         if value is not None:
             try:
-                value = FIELD_TYPES[rule.field_type](value)
+                value = field_types[rule.field_type](value)
             except (ValueError, TypeError) as exc:
                 raise ValueError(f"Failed to convert {value} to {rule.field_type}: {exc}") from exc
         out[rule.target_field] = value

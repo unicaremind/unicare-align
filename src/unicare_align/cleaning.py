@@ -18,8 +18,14 @@ import hashlib
 import re
 from typing import Any, Callable, Mapping
 
-CLEANING_PROFILES = ("unicareos-cleaning-v1",)
-CLEANING_RULES_VERSION = {"unicareos-cleaning-v1": "cleaning-legacy-0.1.0"}
+from .models import canonical_digest
+from .standardization import normalize_boolean
+
+CLEANING_PROFILES = ("unicareos-cleaning-v1", "cleaning-v2")
+CLEANING_RULES_VERSION = {
+    "unicareos-cleaning-v1": "cleaning-legacy-0.1.0",
+    "cleaning-v2": "cleaning-0.2.0",
+}
 
 CLEANING_STAGES = (
     "schema_validation",
@@ -32,10 +38,36 @@ CLEANING_STAGES = (
     "quality_scoring",
 )
 
+def _strict_bool(v: Any) -> bool:
+    parsed = normalize_boolean(v)
+    if parsed is None:
+        raise ValueError(f"cannot coerce {v!r} to bool")
+    return parsed
+
+
+def _strict_int(v: Any) -> int:
+    if isinstance(v, bool):
+        raise ValueError("bool is not int")
+    return int(v)
+
+
+def _strict_float(v: Any) -> float:
+    if isinstance(v, bool):
+        raise ValueError("bool is not float")
+    return float(v)
+
+
 _TYPE_COERCIONS: dict[str, Callable[[Any], Any]] = {
     "int": lambda v: int(v),
     "float": lambda v: float(v),
     "bool": lambda v: v if isinstance(v, bool) else str(v).lower() in ("true", "1", "yes"),
+    "str": lambda v: str(v),
+}
+
+_STRICT_TYPE_COERCIONS: dict[str, Callable[[Any], Any]] = {
+    "int": _strict_int,
+    "float": _strict_float,
+    "bool": _strict_bool,
     "str": lambda v: str(v),
 }
 
@@ -66,13 +98,14 @@ def _schema_validation(data: dict, ctx: Mapping, warnings: list[str]) -> dict:
     return data
 
 
-def _type_coercion(data: dict, ctx: Mapping, warnings: list[str]) -> dict:
+def _type_coercion(data: dict, ctx: Mapping, warnings: list[str], *, strict: bool = False) -> dict:
     schema = ctx.get("schema", {})
+    coercions = _STRICT_TYPE_COERCIONS if strict else _TYPE_COERCIONS
     result = dict(data)
     for key, target_type in schema.items():
-        if key in result and target_type in _TYPE_COERCIONS:
+        if key in result and target_type in coercions:
             try:
-                result[key] = _TYPE_COERCIONS[target_type](result[key])
+                result[key] = coercions[target_type](result[key])
             except (ValueError, TypeError):
                 warnings.append(f"type_coercion: cannot convert '{key}' to {target_type}")
     return result
@@ -90,7 +123,7 @@ def _null_handling(data: dict, ctx: Mapping, warnings: list[str]) -> dict:
     return result
 
 
-def _deduplication(data: dict, ctx: Mapping, warnings: list[str]) -> dict:
+def _deduplication(data: dict, ctx: Mapping, warnings: list[str], *, canonical: bool = False) -> dict:
     records = data.get("records") if isinstance(data.get("records"), list) else None
     if records is None:
         return data
@@ -98,13 +131,17 @@ def _deduplication(data: dict, ctx: Mapping, warnings: list[str]) -> dict:
     seen: set[str] = set()
     unique = []
     for record in records:
-        # Compatibility signature: Python repr of the sorted items (legacy). It is
-        # deterministic for one Python version but is not a cross-language contract.
-        if dedup_keys:
-            payload = "|".join(str(record.get(k, "")) for k in dedup_keys)
+        if canonical:
+            key_obj = {k: record.get(k) for k in dedup_keys} if dedup_keys else record
+            signature = canonical_digest(key_obj)
         else:
-            payload = str(sorted(record.items()))
-        signature = hashlib.sha256(payload.encode()).hexdigest()
+            # Compatibility signature: Python repr of the sorted items (legacy). It is
+            # deterministic for one Python version but is not a cross-language contract.
+            if dedup_keys:
+                payload = "|".join(str(record.get(k, "")) for k in dedup_keys)
+            else:
+                payload = str(sorted(record.items()))
+            signature = hashlib.sha256(payload.encode()).hexdigest()
         if signature not in seen:
             seen.add(signature)
             unique.append(record)
@@ -174,9 +211,14 @@ def clean_record(
     warnings: list[str] = []
     completed: list[str] = []
     score = 0.0
+    is_v2 = profile == "cleaning-v2"
     for stage in CLEANING_STAGES:
         if stage == "quality_scoring":
             score = _quality_score(cleaned)
+        elif stage == "type_coercion":
+            cleaned = _type_coercion(cleaned, ctx, warnings, strict=is_v2)
+        elif stage == "deduplication":
+            cleaned = _deduplication(cleaned, ctx, warnings, canonical=is_v2)
         else:
             cleaned = _STAGES[stage](cleaned, ctx, warnings)
         completed.append(stage)

@@ -38,6 +38,8 @@ RECOMMENDED_PROFILES: Mapping[str, str] = {
     "batch": "iso8601-v2",
     "units": "units-v2",
     "parsing": "fhir-r4-v2",
+    "cleaning": "cleaning-v2",
+    "transforms": "transform-v2",
 }
 
 COMPAT_PROFILES: Mapping[str, ProfileMetadata] = {
@@ -78,8 +80,16 @@ COMPAT_PROFILES: Mapping[str, ProfileMetadata] = {
         domain="cleaning",
         rules_version="cleaning-legacy-0.1.0",
         kind="compat",
-        replacement=None,
-        notes="Reproduces legacy UniCareOS eight-stage cleaning pipeline; replacement profile TBD.",
+        replacement="cleaning-v2",
+        notes="Reproduces legacy UniCareOS eight-stage cleaning pipeline (Python repr dedup).",
+    ),
+    "unicareos-transform-v1": ProfileMetadata(
+        name="unicareos-transform-v1",
+        domain="transforms",
+        rules_version="transform-legacy-0.1.0",
+        kind="compat",
+        replacement="transform-v2",
+        notes="Reproduces legacy UniCareOS TransformOperator (Python truthy bool coercion).",
     ),
 }
 

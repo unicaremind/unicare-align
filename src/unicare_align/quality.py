@@ -152,28 +152,58 @@ def _values_match(row_value: Any, golden_value: Any) -> bool:
 class QualityProfiler:
     """Computes the quality dimensions of a dataset from real rows and a spec."""
 
-    def profile(self, rows: Iterable[Mapping[str, Any]], spec: Any, *, now: datetime | None = None) -> ProfileResult:
+    def profile(
+        self,
+        rows: Iterable[Mapping[str, Any]],
+        spec: Any,
+        *,
+        now: datetime | None = None,
+        strict_determinism: bool = False,
+    ) -> ProfileResult:
         """Every dimension except accuracy (which needs a provider; see ``profile_async``)."""
         materialized = list(rows)
-        return self._assemble(materialized, self._self_referential(materialized, spec, now=now), spec)
+        return self._assemble(
+            materialized,
+            self._self_referential(materialized, spec, now=now, strict_determinism=strict_determinism),
+            spec,
+        )
 
     async def profile_async(
-        self, rows: Iterable[Mapping[str, Any]], spec: Any, *, now: datetime | None = None,
-        accuracy_provider: AccuracyReferenceProvider | None = None, tenant_id: str | None = None,
+        self,
+        rows: Iterable[Mapping[str, Any]],
+        spec: Any,
+        *,
+        now: datetime | None = None,
+        accuracy_provider: AccuracyReferenceProvider | None = None,
+        tenant_id: str | None = None,
+        strict_determinism: bool = False,
     ) -> ProfileResult:
         """All seven dimensions; accuracy when a provider, a tenant and ``spec.entity_type``
         are given and a column declares ``accuracy_ref_field``."""
         materialized = list(rows)
-        breakdown = self._self_referential(materialized, spec, now=now)
+        breakdown = self._self_referential(
+            materialized, spec, now=now, strict_determinism=strict_determinism
+        )
         accuracy = await self._accuracy(materialized, spec, accuracy_provider, tenant_id)
         if accuracy is not None:
             breakdown.append(accuracy)
         return self._assemble(materialized, breakdown, spec)
 
-    def _self_referential(self, rows: list[Mapping[str, Any]], spec: Any, *, now: datetime | None) -> list[DimensionScore]:
+    def _self_referential(
+        self,
+        rows: list[Mapping[str, Any]],
+        spec: Any,
+        *,
+        now: datetime | None,
+        strict_determinism: bool = False,
+    ) -> list[DimensionScore]:
         computed = (
-            self._completeness(rows, spec), self._uniqueness(rows, spec), self._range(rows, spec),
-            self._pattern(rows, spec), self._freshness(rows, spec, now=now), self._consistency(rows, spec),
+            self._completeness(rows, spec),
+            self._uniqueness(rows, spec),
+            self._range(rows, spec),
+            self._pattern(rows, spec),
+            self._freshness(rows, spec, now=now, strict_determinism=strict_determinism),
+            self._consistency(rows, spec),
         )
         return [item for item in computed if item is not None]
 
@@ -260,17 +290,30 @@ class QualityProfiler:
         return DimensionScore("pattern", (matched / total) if total else 1.0, total, matched,
                               {"per_column": per_column})
 
-    def _freshness(self, rows: list[Mapping[str, Any]], spec: Any, *, now: datetime | None) -> DimensionScore | None:
+    def _freshness(
+        self,
+        rows: list[Mapping[str, Any]],
+        spec: Any,
+        *,
+        now: datetime | None,
+        strict_determinism: bool = False,
+    ) -> DimensionScore | None:
         if not spec.freshness_column or spec.freshness_threshold_seconds is None:
             return None
         threshold = spec.freshness_threshold_seconds
         if threshold <= 0:
             return None
+        implicit_clock = now is None
+        if implicit_clock and strict_determinism:
+            raise ValueError("now is required when freshness_column is configured under strict_determinism=True")
         reference = now or datetime.now(timezone.utc)
         timestamps = [ts for ts in (_coerce_datetime(row.get(spec.freshness_column)) for row in rows)
                       if ts is not None]
         if not timestamps:
-            return DimensionScore("freshness", 0.0, len(rows), 0, {"reason": "no_parseable_timestamp"})
+            details: dict[str, Any] = {"reason": "no_parseable_timestamp"}
+            if implicit_clock:
+                details["implicit_clock"] = True
+            return DimensionScore("freshness", 0.0, len(rows), 0, details)
         elapsed = (reference - max(timestamps)).total_seconds()
         if elapsed <= threshold:
             score = 1.0
@@ -279,8 +322,10 @@ class QualityProfiler:
         else:
             score = 1.0 - (elapsed - threshold) / threshold
         score = max(0.0, min(1.0, score))
-        return DimensionScore("freshness", score, len(rows), len(timestamps),
-                              {"elapsed_seconds": round(elapsed, 3), "threshold_seconds": threshold})
+        details = {"elapsed_seconds": round(elapsed, 3), "threshold_seconds": threshold}
+        if implicit_clock:
+            details["implicit_clock"] = True
+        return DimensionScore("freshness", score, len(rows), len(timestamps), details)
 
     async def _accuracy(self, rows: list[Mapping[str, Any]], spec: Any, provider: Any,
                         tenant_id: str | None) -> DimensionScore | None:

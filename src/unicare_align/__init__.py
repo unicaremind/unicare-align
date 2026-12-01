@@ -101,6 +101,23 @@ from .compat import (
     recommended_profile_for,
 )
 from .schemas import list_schemas, load_schema
+from .deid import (
+    DEID_ACTIONS,
+    DEID_RULES_VERSION,
+    BatchDeidResult,
+    DeidFieldRule,
+    DeidPolicy,
+    DeidResult,
+    bucket_age,
+    compute_date_shift_days,
+    deidentify_batch,
+    deidentify_record,
+    deterministic_date_shift,
+    hipaa_safe_harbor_policy,
+    hmac_pseudonym,
+    mask_identifier,
+    pipl_clinical_policy,
+)
 
 __all__ = [
     "__version__",
@@ -202,4 +219,19 @@ __all__ = [
     "recommended_profile_for",
     "list_schemas",
     "load_schema",
+    "DEID_ACTIONS",
+    "DEID_RULES_VERSION",
+    "BatchDeidResult",
+    "DeidFieldRule",
+    "DeidPolicy",
+    "DeidResult",
+    "bucket_age",
+    "compute_date_shift_days",
+    "deidentify_batch",
+    "deidentify_record",
+    "deterministic_date_shift",
+    "hipaa_safe_harbor_policy",
+    "hmac_pseudonym",
+    "mask_identifier",
+    "pipl_clinical_policy",
 ]
