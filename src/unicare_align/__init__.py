@@ -159,6 +159,28 @@ from .lab_units import (
     LabUnitConverter,
     convert_lab_unit,
 )
+from .linkage import (
+    LINKAGE_RULES_VERSION,
+    SUPPORTED_COMPARATORS,
+    EntityCluster,
+    LinkageConfig,
+    LinkageFieldRule,
+    LinkageReport,
+    MatchPair,
+    compare_field,
+    default_patient_linkage_config,
+    jaro_winkler_similarity,
+    link_records,
+)
+from .timeline import (
+    TIMELINE_RULES_VERSION,
+    ClinicalEpisode,
+    LeakageFreeWindow,
+    PatientTimeline,
+    TimelineEvent,
+    build_patient_timelines,
+    extract_leakage_free_window,
+)
 
 __all__ = [
     "__version__",
@@ -308,4 +330,22 @@ __all__ = [
     "LabUnitConversionReceipt",
     "LabUnitConverter",
     "convert_lab_unit",
+    "LINKAGE_RULES_VERSION",
+    "SUPPORTED_COMPARATORS",
+    "EntityCluster",
+    "LinkageConfig",
+    "LinkageFieldRule",
+    "LinkageReport",
+    "MatchPair",
+    "compare_field",
+    "default_patient_linkage_config",
+    "jaro_winkler_similarity",
+    "link_records",
+    "TIMELINE_RULES_VERSION",
+    "ClinicalEpisode",
+    "LeakageFreeWindow",
+    "PatientTimeline",
+    "TimelineEvent",
+    "build_patient_timelines",
+    "extract_leakage_free_window",
 ]

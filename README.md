@@ -87,13 +87,14 @@ two explicit groups (inspectable via `unicare_align.compat`):
 | Format / Batch | `iso8601-v2` | `portable-v1`, `unicareos-iso8601-v1` | `iso8601-v2` preserves offsets and naive datetimes; legacy profiles append unconditional `Z`. |
 | Vital-sign units | `units-v2` | `unicareos-units-v1` | `units-v2` trims unit strings and reports null/non-numeric/nonfinite issues instead of raising. |
 | HL7 v2 → FHIR | `fhir-r4-v2` | `unicareos-standardization-v1` | `fhir-r4-v2` honours MSH-2 escapes/repetitions and conforms to FHIR R4B models. |
-| Record cleaning | *(TBD)* | `unicareos-cleaning-v1` | Eight-stage record cleaning and 5-dimension record quality. |
+| Record cleaning | `cleaning-v2` | `unicareos-cleaning-v1` | `cleaning-v2` uses `canonical_digest` deduplication and strict type coercion. |
+| Rule transforms | `transform-v2` | `unicareos-transform-v1` | `transform-v2` enforces strict bool/int/float coercion and preserves empty strings. |
 
-**Migration note:** During `0.3.x`, function defaults remain on historical
+**Migration note:** During `0.x`, function defaults remain on historical
 profiles so existing replay pipelines do not silently change outputs. **New
 open-source callers should explicitly pass `RECOMMENDED_PROFILES[...]`** (or
-`"iso8601-v2"`, `"units-v2"`, `"fhir-r4-v2"`). Switching function defaults to
-the recommended standard profiles is scheduled for `1.0.0`.
+`"iso8601-v2"`, `"units-v2"`, `"fhir-r4-v2"`, `"cleaning-v2"`, `"transform-v2"`).
+Switching function defaults to the recommended standard profiles is scheduled for `1.0.0`.
 
 ## Modules & Documentation
 
@@ -107,9 +108,13 @@ the recommended standard profiles is scheduled for `1.0.0`.
 | Cleaning & record quality | `clean_record`, `evaluate_record_quality`, `apply_field_mappings` | [docs/CLEANING.md](docs/CLEANING.md) |
 | Rule-driven transforms | `apply_transform_rules`, `apply_transform_rules_batch`, `TransformRule` | [docs/TRANSFORMS.md](docs/TRANSFORMS.md) |
 | Canonical alignment | `CanonicalTransformer`, `HashKey`, `DirectKey` | [docs/CANONICAL.md](docs/CANONICAL.md) |
-| Dataset quality & consistency | `QualityProfiler`, `ConsistencyRule`, `evaluate_consistency` | [docs/QUALITY.md](docs/QUALITY.md) |
+| Dataset quality & consistency | `QualityProfiler`, `QualityAccumulator`, `ConsistencyRule`, `evaluate_consistency` | [docs/QUALITY.md](docs/QUALITY.md) |
+| Privacy de-identification | `deidentify_record`, `deidentify_batch`, `hmac_pseudonym`, `deterministic_date_shift`, `hipaa_safe_harbor_policy`, `pipl_clinical_policy` | [docs/DEIDENTIFICATION.md](docs/DEIDENTIFICATION.md) |
+| Drift & AI dataset contracts | `build_baseline_profile`, `detect_drift`, `patient_grouped_split`, `build_dataset_manifest` | [docs/DRIFT_AND_DATASET.md](docs/DRIFT_AND_DATASET.md) |
+| UCUM & Decimal lab units | `LabUnitConverter`, `LabConversionTable`, `convert_lab_unit`, `convert_ucum`, `canonicalize_ucum` | [docs/UCUM_UNITS.md](docs/UCUM_UNITS.md) |
+| EMPI linkage & clinical timelines | `link_records`, `default_patient_linkage_config`, `build_patient_timelines`, `extract_leakage_free_window` | [docs/LINKAGE_AND_TIMELINE.md](docs/LINKAGE_AND_TIMELINE.md) |
 | Lineage, handoff & shadow | `LineageSuggestionService`, `build_semantic_handoff`, `compare_outputs` | [docs/MIGRATION_FROM_UNICAREOS.md](docs/MIGRATION_FROM_UNICAREOS.md) |
-| Profile compatibility registry | `RECOMMENDED_PROFILES`, `COMPAT_PROFILES`, `is_compat_profile`, `recommended_profile_for` | `unicare_align.compat` |
+| Profile compatibility & CLI | `RECOMMENDED_PROFILES`, `COMPAT_PROFILES`, `python -m unicare_align` | `unicare_align.compat`, `conformance/golden/` |
 
 ## Design & Boundary
 

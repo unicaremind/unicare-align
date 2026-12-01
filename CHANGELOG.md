@@ -6,6 +6,50 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+### Added
+- **v0.8.0 capabilities**:
+  - Deterministic EMPI record linkage engine (`unicare_align.linkage`): blocking
+    keys, 6 field comparators (`exact`, `casefold_trim`, `digits_only`,
+    `date_iso`, `jaro_winkler`, `token_jaccard`), veto rules, three-zone
+    thresholds (`MATCH` / `CLERICAL_REVIEW` / `NON_MATCH`), Union-Find
+    clustering, and auditable `LinkageReport.report_digest`.
+  - Leakage-free clinical timeline engine (`unicare_align.timeline`):
+    UTC-normalized chronological ordering, deduplication, episode
+    sessionization (`episode_gap_hours`), and strict lookback windowing
+    (`extract_leakage_free_window`) preventing future-event leakage.
+  - CLI subcommands `link` and `timeline` plus `docs/LINKAGE_AND_TIMELINE.md`.
+- **v0.7.0 capabilities**:
+  - Decimal-exact UCUM clinical lab unit conversion engine
+    (`unicare_align.lab_units`): `LabUnitConverter`, externally injectable
+    versioned `LabConversionTable` (`AnalyteConversionRule`, `CustomUnitRule`),
+    and cryptographically digested `LabUnitConversionReceipt` /
+    `LabUnitBatchResult`.
+  - Pure physical UCUM canonicalization and conversion (`unicare_align.ucum`,
+    CLI `ucum` subcommand, `docs/UCUM_UNITS.md`).
+  - HL7 v2 `OBR` → `DiagnosticReport` and `ORC`+`RXE` → `MedicationRequest`
+    mappings in `fhir-r4-v2` (with FHIR R4B conformance models registered).
+  - Cross-language Golden Test Corpus (`conformance/golden/vectors_v1.json`)
+    and automated verifier (`tests/test_golden_corpus.py`).
+- **v0.6.0 capabilities**:
+  - Streaming chunked `QualityAccumulator` (`update` / `merge` / `finalize`)
+    matching `QualityProfiler.profile` outputs.
+  - HL7 v2 `OBX-8` (`Observation.interpretation`), `NTE-3` (`Observation.note`),
+    and `DG1` (`Condition`) mappings in `fhir-r4-v2`.
+  - Zero-dependency CLI (`python -m unicare_align`: `version`, `schemas`,
+    `hl7-to-fhir`, `standardize`, `profile`, `drift baseline`, `drift check`).
+- **v0.5.0 capabilities**:
+  - Zero-dependency deterministic drift detection (`unicare_align.drift`):
+    numeric PSI & quantile drift, categorical JSD drift, null-rate and
+    unmapped-code-rate spikes, and serializable `BaselineProfile`.
+  - Patient-grouped leakage-free dataset splitting (`patient_grouped_split`)
+    and PHI-free `DatasetManifest` (`unicare_align.dataset`).
+- **v0.4.0 capabilities**:
+  - Deterministic privacy de-identification (`unicare_align.deid`):
+    `hmac_pseudonym`, `deterministic_date_shift`, `bucket_age`,
+    `mask_identifier`, `hipaa_safe_harbor_policy`, and `pipl_clinical_policy`.
+  - `cleaning-v2` and `transform-v2` profiles registered in `compat.py`.
+  - `strict_determinism` clock guard in `QualityProfiler`.
+
 ## [0.3.0] - 2026-12-01
 
 First public open-source release of `unicare-align` under the Apache License 2.0.

@@ -21,7 +21,9 @@ from .engine import DataEngine
 from .parsing import hl7v2_to_fhir, parse_hl7v2
 from .quality import ColumnQualitySpec, DatasetQualitySpec, QualityAccumulator
 from .schemas import list_schemas, load_schema
+from .linkage import default_patient_linkage_config, link_records
 from .standardization import standardize_batch
+from .timeline import build_patient_timelines
 from .ucum import convert_ucum
 
 
@@ -187,6 +189,23 @@ def _cmd_ucum(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_link(args: argparse.Namespace) -> int:
+    rows = _read_records(args.input)
+    report = link_records(rows, default_patient_linkage_config())
+    _emit_json(report.to_dict())
+    return 0
+
+
+def _cmd_timeline(args: argparse.Namespace) -> int:
+    rows = _read_records(args.input)
+    timelines = build_patient_timelines(
+        rows,
+        episode_gap_hours=args.gap_hours,
+    )
+    _emit_json({pid: tl.to_dict() for pid, tl in timelines.items()})
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -243,6 +262,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_ucum.add_argument("--molar-mass", type=float, default=None, help="Molar mass (g/mol) for mass <-> molar concentration")
     p_ucum.add_argument("--round", type=int, default=None, help="Optional decimal places to round to")
     p_ucum.set_defaults(func=_cmd_ucum)
+
+    p_link = sub.add_parser("link", help="Run deterministic EMPI record linkage over JSON/JSONL records")
+    p_link.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_link.set_defaults(func=_cmd_link)
+
+    p_tl = sub.add_parser("timeline", help="Assemble deterministic patient timelines and episodes")
+    p_tl.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_tl.add_argument("--gap-hours", type=float, default=72.0, help="Episode inactivity gap in hours (default: 72)")
+    p_tl.set_defaults(func=_cmd_timeline)
 
     return parser
 
