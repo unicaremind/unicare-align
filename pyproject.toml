@@ -37,7 +37,8 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = []
-
+[project.scripts]
+unicare-align = "unicare_align.cli:main"
 [project.urls]
 Homepage = "https://github.com/unicaremind/unicare-align"
 Repository = "https://github.com/unicaremind/unicare-align"
