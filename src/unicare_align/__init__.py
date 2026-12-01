@@ -100,6 +100,7 @@ from .compat import (
     is_compat_profile,
     recommended_profile_for,
 )
+from .schemas import list_schemas, load_schema
 
 __all__ = [
     "__version__",
@@ -199,4 +200,6 @@ __all__ = [
     "RECOMMENDED_PROFILES",
     "is_compat_profile",
     "recommended_profile_for",
+    "list_schemas",
+    "load_schema",
 ]

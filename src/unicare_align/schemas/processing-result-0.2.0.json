@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://unicare.dev/schemas/processing-result-0.2.0.json",
+  "title": "UniCare Align ProcessingResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "input_ref", "input_snapshot_digest", "schema_digest", "engine_version", "pipeline_version", "rejected_records", "replay_key", "status", "stages", "output_ref", "quality_report_ref", "lineage_ref", "error"],
+  "properties": {
+    "contract_version": {"const": "processing-result-0.2.0"},
+    "input_ref": {"type": "string", "minLength": 1},
+    "output_ref": {"type": ["string", "null"]},
+    "input_snapshot_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "schema_digest": {"type": "string", "minLength": 1},
+    "engine_version": {"type": "string", "minLength": 1},
+    "pipeline_version": {"type": "string", "minLength": 1},
+    "quality_report_ref": {"type": ["string", "null"]},
+    "lineage_ref": {"type": ["string", "null"]},
+    "rejected_records": {"type": "array"},
+    "replay_key": {"type": "string", "minLength": 1},
+    "status": {"enum": ["completed", "partial", "blocked", "failed"]},
+    "error": {"type": ["string", "null"]},
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["stage", "snapshot", "quality", "lineage"],
+        "properties": {
+          "stage": {"type": "string", "minLength": 1},
+          "snapshot": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["ref", "data"],
+            "properties": {"ref": {"type": "string", "minLength": 1}, "data": {}}
+          },
+          "quality": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "score", "issues"],
+            "properties": {
+              "status": {"enum": ["PASS", "WARN", "BLOCK"]},
+              "score": {"type": "number", "minimum": 0, "maximum": 1},
+              "issues": {"type": "array", "items": {"type": "string"}}
+            }
+          },
+          "lineage": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

@@ -74,4 +74,4 @@ jobs:
         run: |
           python -m venv /tmp/verify-venv
           /tmp/verify-venv/bin/pip install --no-deps dist/*.whl
-          /tmp/verify-venv/bin/python -c "import unicare_align; assert unicare_align.DataEngine is not None"
+          /tmp/verify-venv/bin/python -c "import unicare_align; assert unicare_align.DataEngine is not None; assert 'processing-result-0.3.0' in unicare_align.list_schemas(); assert unicare_align.load_schema('processing-result-0.3.0')['properties']['contract_version']['const'] == 'processing-result-0.3.0'"

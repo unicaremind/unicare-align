@@ -56,7 +56,7 @@ include = ["unicare_align*"]
 
 [tool.setuptools.package-data]
 unicare_align = ["py.typed"]
-
+"unicare_align.schemas" = ["*.json"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
