@@ -140,6 +140,25 @@ from .dataset import (
     build_dataset_manifest,
     patient_grouped_split,
 )
+from .ucum import (
+    UCUM_RULES_VERSION,
+    UcumConversionResult,
+    are_ucum_compatible,
+    canonicalize_ucum,
+    convert_ucum,
+    standardize_ucum_record,
+    ucum_dimension,
+)
+from .lab_units import (
+    LAB_UNITS_RULES_VERSION,
+    AnalyteConversionRule,
+    CustomUnitRule,
+    LabConversionTable,
+    LabUnitBatchResult,
+    LabUnitConversionReceipt,
+    LabUnitConverter,
+    convert_lab_unit,
+)
 
 __all__ = [
     "__version__",
@@ -274,4 +293,19 @@ __all__ = [
     "GroupedSplitResult",
     "build_dataset_manifest",
     "patient_grouped_split",
+    "UCUM_RULES_VERSION",
+    "UcumConversionResult",
+    "are_ucum_compatible",
+    "canonicalize_ucum",
+    "convert_ucum",
+    "standardize_ucum_record",
+    "ucum_dimension",
+    "LAB_UNITS_RULES_VERSION",
+    "AnalyteConversionRule",
+    "CustomUnitRule",
+    "LabConversionTable",
+    "LabUnitBatchResult",
+    "LabUnitConversionReceipt",
+    "LabUnitConverter",
+    "convert_lab_unit",
 ]

@@ -304,6 +304,16 @@ _INTERPRETATION_CODES = {
     "D": "Significant change down", "B": "Better", "W": "Worse",
     "S": "Susceptible", "R": "Resistant", "I": "Intermediate",
 }
+# OBR-25 result status -> DiagnosticReport.status (HL7 Table 0123)
+_OBR_STATUS = {
+    "F": "final", "P": "preliminary", "C": "corrected", "A": "partial",
+    "R": "preliminary", "X": "cancelled", "I": "registered", "O": "registered",
+}
+# ORC-5 order status -> MedicationRequest.status (HL7 Table 0038)
+_ORC_STATUS = {
+    "A": "active", "IP": "active", "SC": "active", "CM": "completed",
+    "CA": "cancelled", "DC": "cancelled", "HD": "on-hold", "ER": "entered-in-error",
+}
 
 
 class _Encoding:
@@ -615,6 +625,79 @@ def _hl7v2_to_fhir_r4(parsed_hl7: Any, default_timezone: str | None) -> list[dic
         if recorded:
             condition["recordedDate"] = recorded
         resources.append(condition)
+
+    # OBR observation request segments -> FHIR DiagnosticReport resources
+    obr_list = segments.get("OBR", [])
+    for index, obr in enumerate(obr_list, start=1):
+        placer = _comp(_first_components(enc, obr, 2), 0)
+        filler = _comp(_first_components(enc, obr, 3), 0)
+        report_key = filler or placer
+        report: dict[str, Any] = {
+            "resourceType": "DiagnosticReport",
+            "id": _fhir_id(report_key, "diagnostic-report") if report_key else f"diagnostic-report-{index}",
+            "status": _OBR_STATUS.get(enc.unescape(_field_raw(obr, 25)).strip().upper(), "unknown"),
+            "code": _coding(_first_components(enc, obr, 4)),
+            "subject": {"reference": f"Patient/{patient_ref}"},
+        }
+        identifiers = []
+        if placer:
+            identifiers.append({"value": placer})
+        if filler and filler != placer:
+            identifiers.append({"value": filler})
+        if identifiers:
+            report["identifier"] = identifiers
+        if encounter_ref:
+            report["encounter"] = {"reference": f"Encounter/{encounter_ref}"}
+        effective = _fhir_datetime(_comp(_first_components(enc, obr, 7), 0), default_timezone)
+        if effective:
+            report["effectiveDateTime"] = effective
+        issued = _fhir_datetime(_comp(_first_components(enc, obr, 22), 0), default_timezone)
+        if issued and "T" in issued:
+            report["issued"] = issued
+        if len(obr_list) == 1 and observations:
+            report["result"] = [{"reference": f"Observation/{obs['id']}"} for obs in observations]
+        resources.append(report)
+
+    # RXE (+ paired ORC) pharmacy order segments -> FHIR MedicationRequest resources
+    orc_list = segments.get("ORC", [])
+    for index, rxe in enumerate(segments.get("RXE", []), start=1):
+        orc = orc_list[index - 1] if index - 1 < len(orc_list) else []
+        placer = _comp(_first_components(enc, orc, 2), 0) if orc else ""
+        filler = _comp(_first_components(enc, orc, 3), 0) if orc else ""
+        order_key = filler or placer
+        orc_status = enc.unescape(_field_raw(orc, 5)).strip().upper() if orc else ""
+        med_req: dict[str, Any] = {
+            "resourceType": "MedicationRequest",
+            "id": _fhir_id(order_key, "medication-request") if order_key else f"medication-request-{index}",
+            "status": _ORC_STATUS.get(orc_status, "unknown"),
+            "intent": "order",
+            "medicationCodeableConcept": _coding(_first_components(enc, rxe, 2)),
+            "subject": {"reference": f"Patient/{patient_ref}"},
+        }
+        identifiers = []
+        if placer:
+            identifiers.append({"value": placer})
+        if filler and filler != placer:
+            identifiers.append({"value": filler})
+        if identifiers:
+            med_req["identifier"] = identifiers
+        if encounter_ref:
+            med_req["encounter"] = {"reference": f"Encounter/{encounter_ref}"}
+        if orc:
+            authored = _fhir_datetime(_comp(_first_components(enc, orc, 9), 0), default_timezone)
+            if authored:
+                med_req["authoredOn"] = authored
+        dose_num = _number(enc.unescape(_field_raw(rxe, 3)).strip())
+        dose_units = _first_components(enc, rxe, 5)
+        instr_text = enc.unescape(_field_raw(rxe, 7)).strip()
+        dosage: dict[str, Any] = {}
+        if instr_text:
+            dosage["text"] = instr_text
+        if dose_num is not None:
+            dosage["doseAndRate"] = [{"doseQuantity": _quantity(dose_num, dose_units)}]
+        if dosage:
+            med_req["dosageInstruction"] = [dosage]
+        resources.append(med_req)
     return resources
 
 

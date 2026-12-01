@@ -22,6 +22,7 @@ from .parsing import hl7v2_to_fhir, parse_hl7v2
 from .quality import ColumnQualitySpec, DatasetQualitySpec, QualityAccumulator
 from .schemas import list_schemas, load_schema
 from .standardization import standardize_batch
+from .ucum import convert_ucum
 
 
 def _read_text(path: str) -> str:
@@ -174,6 +175,18 @@ def _cmd_drift_check(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_ucum(args: argparse.Namespace) -> int:
+    res = convert_ucum(
+        args.value,
+        args.from_unit,
+        args.to_unit,
+        molar_mass_g_per_mol=args.molar_mass,
+        round_digits=args.round,
+    )
+    _emit_json(res.to_dict())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -222,6 +235,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_dc.add_argument("--baseline", required=True, help="Path to BaselineProfile JSON file")
     p_dc.add_argument("--fail-on-alert", action="store_true", help="Exit with code 2 when drift status is ALERT")
     p_dc.set_defaults(func=_cmd_drift_check)
+
+    p_ucum = sub.add_parser("ucum", help="Convert clinical/physical values between UCUM units")
+    p_ucum.add_argument("value", type=float, help="Numeric value to convert")
+    p_ucum.add_argument("from_unit", help="Source unit (UCUM code or common clinical alias)")
+    p_ucum.add_argument("to_unit", help="Target unit (UCUM code or common clinical alias)")
+    p_ucum.add_argument("--molar-mass", type=float, default=None, help="Molar mass (g/mol) for mass <-> molar concentration")
+    p_ucum.add_argument("--round", type=int, default=None, help="Optional decimal places to round to")
+    p_ucum.set_defaults(func=_cmd_ucum)
 
     return parser
 

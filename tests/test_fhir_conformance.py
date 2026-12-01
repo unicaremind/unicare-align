@@ -13,13 +13,22 @@ from unicare_align import hl7v2_to_fhir, parse_hl7v2, records_to_fhir_observatio
 
 pytest.importorskip("fhir.resources.R4B", reason="conformance needs the [conformance] extra")
 from fhir.resources.R4B.condition import Condition  # noqa: E402
+from fhir.resources.R4B.diagnosticreport import DiagnosticReport  # noqa: E402
 from fhir.resources.R4B.encounter import Encounter  # noqa: E402
+from fhir.resources.R4B.medicationrequest import MedicationRequest  # noqa: E402
 from fhir.resources.R4B.observation import Observation  # noqa: E402
 from fhir.resources.R4B.patient import Patient  # noqa: E402
 
 from test_parsing_fhir_r4 import ADT, V2  # noqa: E402
 
-MODELS = {"Patient": Patient, "Encounter": Encounter, "Observation": Observation, "Condition": Condition}
+MODELS = {
+    "Patient": Patient,
+    "Encounter": Encounter,
+    "Observation": Observation,
+    "Condition": Condition,
+    "DiagnosticReport": DiagnosticReport,
+    "MedicationRequest": MedicationRequest,
+}
 # fhir.resources checks datatypes and structure but not required value-set bindings.
 BINDINGS = {
     ("Patient", "gender"): {"male", "female", "other", "unknown"},
@@ -27,6 +36,12 @@ BINDINGS = {
                               "cancelled", "entered-in-error", "unknown"},
     ("Observation", "status"): {"registered", "preliminary", "final", "amended", "corrected", "cancelled",
                                 "entered-in-error", "unknown"},
+    ("DiagnosticReport", "status"): {"registered", "partial", "preliminary", "final", "amended",
+                                     "corrected", "appended", "cancelled", "entered-in-error", "unknown"},
+    ("MedicationRequest", "status"): {"active", "on-hold", "cancelled", "completed",
+                                      "entered-in-error", "stopped", "draft", "unknown"},
+    ("MedicationRequest", "intent"): {"proposal", "plan", "order", "original-order", "reflex-order",
+                                      "filler-order", "instance-order", "option"},
 }
 
 

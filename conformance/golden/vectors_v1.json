@@ -1,0 +1,408 @@
+{
+  "canonical_digest": [
+    {
+      "expected_sha256": "d3626ac30a87e6f7a6428233b3c68299976865fa5508e4267c5415c76af7a772",
+      "input": {
+        "a": 2,
+        "b": 1
+      }
+    },
+    {
+      "expected_sha256": "a85ecbf2894249d9e376c68cfe05a8e87f7fe9b4b711e1b74a379b0ab9d26f86",
+      "input": {
+        "nested": {
+          "a": [
+            3,
+            2,
+            1
+          ],
+          "z": true
+        },
+        "patient": "张三"
+      }
+    }
+  ],
+  "corpus_version": "1.0.0",
+  "deid": [
+    {
+      "expected_pseudonym": "ad9843531936cf1509028e5867c24e82",
+      "expected_shift_days": -25,
+      "expected_shifted_date": "2026-04-20",
+      "max_shift_days": 30,
+      "namespace": "patient",
+      "sample_date": "2026-05-15",
+      "secret": "golden-test-secret-2026",
+      "subject_id": "PAT-001",
+      "tenant_id": "tenant-golden"
+    },
+    {
+      "expected_pseudonym": "b4ca402952dfbd7dcc78c649199bd999",
+      "expected_shift_days": -24,
+      "expected_shifted_date": "2026-01-07",
+      "max_shift_days": 30,
+      "namespace": "patient",
+      "sample_date": "2026-01-31",
+      "secret": "golden-test-secret-2026",
+      "subject_id": "PAT-002",
+      "tenant_id": "tenant-golden"
+    }
+  ],
+  "drift_metrics": {
+    "jsd": {
+      "actual": {
+        "A": 0.2,
+        "B": 0.8
+      },
+      "expected": {
+        "A": 0.6,
+        "B": 0.4
+      },
+      "expected_jsd": 0.12451124978365302
+    },
+    "psi": {
+      "actual": [
+        0.1,
+        0.2,
+        0.3,
+        0.4
+      ],
+      "expected": [
+        0.25,
+        0.25,
+        0.25,
+        0.25
+      ],
+      "expected_psi": 0.22821740957339182
+    }
+  },
+  "hl7v2_fhir_r4_v2": {
+    "default_timezone": null,
+    "expected_digest": "3e59f6ff5169b471c2739f92936fda83adfba9bd835967cdd4475e9626255328",
+    "expected_resources": [
+      {
+        "birthDate": "1985-06-15",
+        "gender": "male",
+        "id": "P10001",
+        "identifier": [
+          {
+            "assigner": {
+              "display": "HOSP"
+            },
+            "type": {
+              "coding": [
+                {
+                  "code": "MR",
+                  "system": "http://terminology.hl7.org/CodeSystem/v2-0203"
+                }
+              ]
+            },
+            "value": "P10001"
+          }
+        ],
+        "name": [
+          {
+            "family": "ZHANG",
+            "given": [
+              "SAN"
+            ]
+          }
+        ],
+        "resourceType": "Patient"
+      },
+      {
+        "class": {
+          "code": "AMB",
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode"
+        },
+        "id": "V20261108",
+        "identifier": [
+          {
+            "value": "V20261108"
+          }
+        ],
+        "resourceType": "Encounter",
+        "status": "unknown",
+        "subject": {
+          "reference": "Patient/P10001"
+        }
+      },
+      {
+        "code": {
+          "coding": [
+            {
+              "code": "2345-7",
+              "display": "Glucose",
+              "system": "http://loinc.org"
+            }
+          ],
+          "text": "Glucose"
+        },
+        "effectiveDateTime": "2026-11-08T09:30:00+08:00",
+        "id": "observation-1",
+        "interpretation": [
+          {
+            "coding": [
+              {
+                "code": "H",
+                "display": "High",
+                "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+              }
+            ]
+          }
+        ],
+        "note": [
+          {
+            "text": "Fasting sample confirmed"
+          }
+        ],
+        "referenceRange": [
+          {
+            "text": "3.9-6.1"
+          }
+        ],
+        "resourceType": "Observation",
+        "status": "final",
+        "subject": {
+          "reference": "Patient/P10001"
+        },
+        "valueQuantity": {
+          "code": "mmol/L",
+          "system": "http://unitsofmeasure.org",
+          "unit": "mmol/L",
+          "value": 7.8
+        }
+      },
+      {
+        "code": {
+          "coding": [
+            {
+              "code": "E11.9",
+              "display": "Type 2 diabetes mellitus without complications",
+              "system": "http://hl7.org/fhir/sid/icd-10"
+            }
+          ],
+          "text": "Type 2 diabetes mellitus without complications"
+        },
+        "encounter": {
+          "reference": "Encounter/V20261108"
+        },
+        "id": "condition-1",
+        "recordedDate": "2026-11-08T10:00:00+08:00",
+        "resourceType": "Condition",
+        "subject": {
+          "reference": "Patient/P10001"
+        }
+      },
+      {
+        "code": {
+          "coding": [
+            {
+              "code": "24323-8",
+              "display": "Comprehensive metabolic panel",
+              "system": "http://loinc.org"
+            }
+          ],
+          "text": "Comprehensive metabolic panel"
+        },
+        "effectiveDateTime": "2026-11-08T09:30:00+08:00",
+        "encounter": {
+          "reference": "Encounter/V20261108"
+        },
+        "id": "FILLER-01",
+        "identifier": [
+          {
+            "value": "PLACER-01"
+          },
+          {
+            "value": "FILLER-01"
+          }
+        ],
+        "issued": "2026-11-08T10:15:00+08:00",
+        "resourceType": "DiagnosticReport",
+        "result": [
+          {
+            "reference": "Observation/observation-1"
+          }
+        ],
+        "status": "final",
+        "subject": {
+          "reference": "Patient/P10001"
+        }
+      },
+      {
+        "authoredOn": "2026-11-08T10:20:00+08:00",
+        "dosageInstruction": [
+          {
+            "doseAndRate": [
+              {
+                "doseQuantity": {
+                  "code": "mg",
+                  "system": "http://unitsofmeasure.org",
+                  "unit": "mg",
+                  "value": 500
+                }
+              }
+            ],
+            "text": "Take with meals"
+          }
+        ],
+        "encounter": {
+          "reference": "Encounter/V20261108"
+        },
+        "id": "FIL-5001",
+        "identifier": [
+          {
+            "value": "ORD-5001"
+          },
+          {
+            "value": "FIL-5001"
+          }
+        ],
+        "intent": "order",
+        "medicationCodeableConcept": {
+          "coding": [
+            {
+              "code": "860975",
+              "display": "Metformin 500 MG Oral Tablet"
+            }
+          ],
+          "text": "Metformin 500 MG Oral Tablet"
+        },
+        "resourceType": "MedicationRequest",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/P10001"
+        }
+      }
+    ],
+    "hl7": "MSH|^~\\&|HIS|HOSP|LAB|HOSP|20261108100000+0800||ORU^R01|MSG007|P|2.5\rPID|1||P10001^^^HOSP^MR||ZHANG^SAN||19850615|M\rPV1|1|O|||||||||||||||||V20261108\rOBR|1|PLACER-01|FILLER-01|24323-8^Comprehensive metabolic panel^LN|||20261108093000+0800|||||||||||||||20261108101500+0800|||F\rOBX|1|NM|2345-7^Glucose^LN||7.8|mmol/L^mmol/L^UCUM|3.9-6.1|H|||F|||20261108093000+0800\rNTE|1|L|Fasting sample confirmed\rDG1|1|I10|E11.9^Type 2 diabetes mellitus without complications^I10||20261108100000+0800\rORC|NW|ORD-5001|FIL-5001||IP||||20261108102000+0800\rRXE|1^BID|860975^Metformin 500 MG Oral Tablet^RXNORM|500||mg^mg^UCUM||Take with meals"
+  },
+  "patient_grouped_split": {
+    "expected_split_digest": "0e6603abd153ae41fa42006109294ad8f33014a653afe177c92ce93fe49ad013",
+    "expected_splits": {
+      "test": [
+        "R00",
+        "R01",
+        "R06",
+        "R07"
+      ],
+      "train": [
+        "R02",
+        "R03",
+        "R08",
+        "R09"
+      ],
+      "val": [
+        "R04",
+        "R05"
+      ]
+    },
+    "group_field": "patient_id",
+    "ratios": [
+      [
+        "train",
+        0.6
+      ],
+      [
+        "val",
+        0.2
+      ],
+      [
+        "test",
+        0.2
+      ]
+    ],
+    "records": [
+      {
+        "patient_id": "P01",
+        "record_id": "R00"
+      },
+      {
+        "patient_id": "P01",
+        "record_id": "R01"
+      },
+      {
+        "patient_id": "P02",
+        "record_id": "R02"
+      },
+      {
+        "patient_id": "P02",
+        "record_id": "R03"
+      },
+      {
+        "patient_id": "P03",
+        "record_id": "R04"
+      },
+      {
+        "patient_id": "P03",
+        "record_id": "R05"
+      },
+      {
+        "patient_id": "P04",
+        "record_id": "R06"
+      },
+      {
+        "patient_id": "P04",
+        "record_id": "R07"
+      },
+      {
+        "patient_id": "P05",
+        "record_id": "R08"
+      },
+      {
+        "patient_id": "P05",
+        "record_id": "R09"
+      }
+    ],
+    "seed": "golden-v1"
+  },
+  "ucum": [
+    {
+      "expected_canonical_from": "g/dL",
+      "expected_unit": "g/L",
+      "expected_value": 135.0,
+      "from_unit": "g/dl",
+      "round_digits": 4,
+      "to_unit": "g/L",
+      "value": 13.5
+    },
+    {
+      "expected_canonical_from": "mm[Hg]",
+      "expected_unit": "kPa",
+      "expected_value": 16.0,
+      "from_unit": "mmHg",
+      "round_digits": 2,
+      "to_unit": "kPa",
+      "value": 120.0
+    },
+    {
+      "expected_canonical_from": "[degF]",
+      "expected_unit": "Cel",
+      "expected_value": 37.0,
+      "from_unit": "°F",
+      "round_digits": 1,
+      "to_unit": "Cel",
+      "value": 98.6
+    },
+    {
+      "expected_canonical_from": "mg/dL",
+      "expected_unit": "mmol/L",
+      "expected_value": 4.996,
+      "from_unit": "mg/dL",
+      "molar_mass_g_per_mol": 180.156,
+      "round_digits": 3,
+      "to_unit": "mmol/L",
+      "value": 90.0
+    },
+    {
+      "expected_canonical_from": "mg/dL",
+      "expected_unit": "umol/L",
+      "expected_value": 88.4,
+      "from_unit": "mg/dL",
+      "molar_mass_g_per_mol": 113.12,
+      "round_digits": 1,
+      "to_unit": "μmol/L",
+      "value": 1.0
+    }
+  ]
+}
