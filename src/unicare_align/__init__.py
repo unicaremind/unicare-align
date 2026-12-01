@@ -118,6 +118,27 @@ from .deid import (
     mask_identifier,
     pipl_clinical_policy,
 )
+from .drift import (
+    DRIFT_RULES_VERSION,
+    BaselineProfile,
+    CategoricalColumnBaseline,
+    ColumnDriftResult,
+    DriftReport,
+    NumericColumnBaseline,
+    UnmappedRateBaseline,
+    build_baseline_profile,
+    compute_jsd,
+    compute_psi,
+    detect_drift,
+)
+from .dataset import (
+    DATASET_MANIFEST_CONTRACT_VERSION,
+    SPLIT_RULES_VERSION,
+    DatasetManifest,
+    GroupedSplitResult,
+    build_dataset_manifest,
+    patient_grouped_split,
+)
 
 __all__ = [
     "__version__",
@@ -234,4 +255,21 @@ __all__ = [
     "hmac_pseudonym",
     "mask_identifier",
     "pipl_clinical_policy",
+    "DRIFT_RULES_VERSION",
+    "BaselineProfile",
+    "CategoricalColumnBaseline",
+    "ColumnDriftResult",
+    "DriftReport",
+    "NumericColumnBaseline",
+    "UnmappedRateBaseline",
+    "build_baseline_profile",
+    "compute_jsd",
+    "compute_psi",
+    "detect_drift",
+    "DATASET_MANIFEST_CONTRACT_VERSION",
+    "SPLIT_RULES_VERSION",
+    "DatasetManifest",
+    "GroupedSplitResult",
+    "build_dataset_manifest",
+    "patient_grouped_split",
 ]
