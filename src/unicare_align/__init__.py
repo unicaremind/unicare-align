@@ -16,6 +16,7 @@ from .quality import (
     DatasetQualitySpec,
     DimensionScore,
     ProfileResult,
+    QualityAccumulator,
     QualityProfiler,
 )
 from .consistency import ConsistencyRule, FieldPredicate, evaluate_consistency
@@ -154,6 +155,7 @@ __all__ = [
     "DatasetQualitySpec",
     "DimensionScore",
     "ProfileResult",
+    "QualityAccumulator",
     "QualityProfiler",
     "QUALITY_DIMENSIONS",
     "AccuracyReferenceProvider",

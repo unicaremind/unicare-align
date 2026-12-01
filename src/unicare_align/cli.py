@@ -1,0 +1,240 @@
+"""Zero-dependency command-line interface for ``unicare-align``.
+
+Run as ``python -m unicare_align <command>`` or via the ``unicare-align``
+console script once configured in ``pyproject.toml``.
+"""
+
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import sys
+from typing import Any, Sequence
+
+from . import __version__
+from .compat import RECOMMENDED_PROFILES
+from .contracts import batch_standardization_to_dict
+from .drift import BaselineProfile, build_baseline_profile, detect_drift
+from .engine import DataEngine
+from .parsing import hl7v2_to_fhir, parse_hl7v2
+from .quality import ColumnQualitySpec, DatasetQualitySpec, QualityAccumulator
+from .schemas import list_schemas, load_schema
+from .standardization import standardize_batch
+
+
+def _read_text(path: str) -> str:
+    if path == "-":
+        return sys.stdin.read()
+    return Path(path).read_text(encoding="utf-8")
+
+
+def _read_records(path: str) -> list[dict[str, Any]]:
+    raw = _read_text(path).strip()
+    if not raw:
+        return []
+    if raw.startswith("[") or raw.startswith("{"):
+        parsed = json.loads(raw)
+        if isinstance(parsed, list):
+            return [dict(item) for item in parsed]
+        if isinstance(parsed, dict) and isinstance(parsed.get("records"), list):
+            return [dict(item) for item in parsed["records"]]
+        if isinstance(parsed, dict):
+            return [dict(parsed)]
+        raise ValueError("JSON input must be an object, a list of objects, or {'records': [...]}")
+    rows: list[dict[str, Any]] = []
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        item = json.loads(line)
+        if not isinstance(item, dict):
+            raise ValueError("JSONL lines must be JSON objects")
+        rows.append(item)
+    return rows
+
+
+def _emit_json(payload: Any) -> None:
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+
+
+def _cmd_version(_args: argparse.Namespace) -> int:
+    _emit_json({
+        "package": "unicare-align",
+        "version": __version__,
+        "engine_version": DataEngine.engine_version,
+        "contract_version": DataEngine.contract_version,
+        "recommended_profiles": dict(RECOMMENDED_PROFILES),
+        "schemas": list(list_schemas()),
+    })
+    return 0
+
+
+def _cmd_schemas(args: argparse.Namespace) -> int:
+    if args.name:
+        _emit_json(load_schema(args.name))
+    else:
+        _emit_json({"schemas": list(list_schemas())})
+    return 0
+
+
+def _cmd_hl7_to_fhir(args: argparse.Namespace) -> int:
+    raw = _read_text(args.input)
+    parsed = parse_hl7v2(raw)
+    resources = hl7v2_to_fhir(
+        parsed,
+        profile=args.profile,
+        default_timezone=args.default_timezone,
+    )
+    _emit_json(resources)
+    return 0
+
+
+def _cmd_standardize(args: argparse.Namespace) -> int:
+    rows = _read_records(args.input)
+    result = standardize_batch(rows, format_profile=args.format_profile)
+    _emit_json(batch_standardization_to_dict(result))
+    return 0
+
+
+def _parse_quality_spec(spec_path: str) -> DatasetQualitySpec:
+    raw = json.loads(Path(spec_path).read_text(encoding="utf-8"))
+    cols = tuple(
+        ColumnQualitySpec(
+            name=c["name"],
+            required=bool(c.get("required", False)),
+            unique=bool(c.get("unique", False)),
+            min_value=c.get("min_value"),
+            max_value=c.get("max_value"),
+            pattern=c.get("pattern"),
+            accuracy_ref_field=c.get("accuracy_ref_field"),
+        )
+        for c in raw.get("columns", ())
+    )
+    return DatasetQualitySpec(
+        columns=cols,
+        freshness_column=raw.get("freshness_column"),
+        freshness_threshold_seconds=raw.get("freshness_threshold_seconds"),
+        weights=raw.get("weights"),
+        entity_type=raw.get("entity_type"),
+        consistency_rules=tuple(raw.get("consistency_rules", ())),
+    )
+
+
+def _cmd_profile(args: argparse.Namespace) -> int:
+    spec = _parse_quality_spec(args.spec)
+    rows = _read_records(args.input)
+    now_dt = None
+    if args.now:
+        text = args.now.strip().replace("Z", "+00:00")
+        parsed = datetime.fromisoformat(text)
+        now_dt = parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    acc = QualityAccumulator(spec)
+    acc.update(rows)
+    res = acc.finalize(now=now_dt, strict_determinism=args.strict_determinism)
+    _emit_json({
+        "row_count": res.row_count,
+        "overall_score": res.overall_score,
+        "dimensions": dict(res.dimensions),
+        "breakdown": [
+            {
+                "dimension": item.dimension,
+                "score": item.score,
+                "evaluated": item.evaluated,
+                "passed": item.passed,
+                "details": dict(item.details),
+            }
+            for item in res.breakdown
+        ],
+    })
+    return 0
+
+
+def _cmd_drift_baseline(args: argparse.Namespace) -> int:
+    rows = _read_records(args.input)
+    baseline = build_baseline_profile(
+        rows,
+        numeric_columns=tuple(args.numeric or ()),
+        categorical_columns=tuple(args.categorical or ()),
+        unmapped_columns=tuple(args.unmapped or ()),
+        profile_id=args.profile_id,
+    )
+    _emit_json(baseline.to_dict())
+    return 0
+
+
+def _cmd_drift_check(args: argparse.Namespace) -> int:
+    baseline = BaselineProfile.from_dict(json.loads(Path(args.baseline).read_text(encoding="utf-8")))
+    rows = _read_records(args.input)
+    report = detect_drift(rows, baseline)
+    _emit_json(report.to_dict())
+    if args.fail_on_alert and report.status == "ALERT":
+        return 2
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="unicare-align",
+        description="Portable, deterministic healthcare data processing CLI.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_ver = sub.add_parser("version", help="Print package, engine, and schema metadata")
+    p_ver.set_defaults(func=_cmd_version)
+
+    p_sch = sub.add_parser("schemas", help="List or print bundled JSON Schema contracts")
+    p_sch.add_argument("--name", help="Schema name (with or without .json)")
+    p_sch.set_defaults(func=_cmd_schemas)
+
+    p_hl7 = sub.add_parser("hl7-to-fhir", help="Convert an HL7 v2 message to FHIR R4 resources")
+    p_hl7.add_argument("input", help="Path to HL7 v2 file or '-' for stdin")
+    p_hl7.add_argument("--profile", default=RECOMMENDED_PROFILES["parsing"], help="Parsing profile (default: fhir-r4-v2)")
+    p_hl7.add_argument("--default-timezone", default=None, help="Timezone offset for naive HL7 datetimes (e.g. +08:00)")
+    p_hl7.set_defaults(func=_cmd_hl7_to_fhir)
+
+    p_std = sub.add_parser("standardize", help="Standardize JSON/JSONL records")
+    p_std.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_std.add_argument("--format-profile", default=RECOMMENDED_PROFILES["batch"], help="Format profile (default: iso8601-v2)")
+    p_std.set_defaults(func=_cmd_standardize)
+
+    p_prof = sub.add_parser("profile", help="Run streaming dataset quality profiling")
+    p_prof.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_prof.add_argument("--spec", required=True, help="Path to DatasetQualitySpec JSON file")
+    p_prof.add_argument("--now", default=None, help="Explicit ISO-8601 reference timestamp for freshness")
+    p_prof.add_argument("--strict-determinism", action="store_true", help="Fail if freshness is configured without --now")
+    p_prof.set_defaults(func=_cmd_profile)
+
+    p_drift = sub.add_parser("drift", help="Build drift baselines or check observed batches")
+    drift_sub = p_drift.add_subparsers(dest="drift_command", required=True)
+
+    p_db = drift_sub.add_parser("baseline", help="Build a BaselineProfile JSON from reference rows")
+    p_db.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_db.add_argument("--profile-id", default="baseline-v1")
+    p_db.add_argument("--numeric", action="append", default=[])
+    p_db.add_argument("--categorical", action="append", default=[])
+    p_db.add_argument("--unmapped", action="append", default=[])
+    p_db.set_defaults(func=_cmd_drift_baseline)
+
+    p_dc = drift_sub.add_parser("check", help="Compare observed rows against a BaselineProfile JSON")
+    p_dc.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_dc.add_argument("--baseline", required=True, help="Path to BaselineProfile JSON file")
+    p_dc.add_argument("--fail-on-alert", action="store_true", help="Exit with code 2 when drift status is ALERT")
+    p_dc.set_defaults(func=_cmd_drift_check)
+
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return int(args.func(args))
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write(f"error: {exc}\n")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 import re
 from typing import Any, Iterable, Mapping, Protocol, Sequence
 
-from .consistency import ConsistencyRule, evaluate_consistency
+from .consistency import ConsistencyRule, evaluate_consistency, evaluate_rule
 
 DIMENSIONS = ("completeness", "uniqueness", "range", "pattern", "freshness", "accuracy", "consistency")
 
@@ -377,3 +377,228 @@ class QualityProfiler:
             numerator += weight * score
             denominator += weight
         return (numerator / denominator) if denominator else 0.0
+
+
+class QualityAccumulator:
+    """Streaming, mergeable accumulator producing the same scores as ``QualityProfiler.profile``.
+
+    Processes rows chunk by chunk without holding the full dataset in memory for
+    completeness, range, pattern, freshness, and consistency. Multiple accumulators
+    built over disjoint partitions with the same spec can be combined via ``merge()``.
+    """
+
+    def __init__(self, spec: Any) -> None:
+        self._spec = spec
+        self._row_count = 0
+        self._required_cols = [c.name for c in spec.columns if c.required]
+        self._comp_non_null = {name: 0 for name in self._required_cols}
+
+        self._unique_cols = [c.name for c in spec.columns if c.unique]
+        self._unique_total = {name: 0 for name in self._unique_cols}
+        self._unique_seen: dict[str, set[Any]] = {name: set() for name in self._unique_cols}
+
+        self._range_cols = [c for c in spec.columns if c.min_value is not None or c.max_value is not None]
+        self._range_total = {c.name: 0 for c in self._range_cols}
+        self._range_in = {c.name: 0 for c in self._range_cols}
+
+        self._pattern_cols = [(c.name, re.compile(c.pattern)) for c in spec.columns if c.pattern]
+        self._pattern_total = {name: 0 for name, _ in self._pattern_cols}
+        self._pattern_matched = {name: 0 for name, _ in self._pattern_cols}
+
+        self._max_timestamp: datetime | None = None
+        self._parsed_timestamps = 0
+
+        self._consistency_rules: list[ConsistencyRule] = []
+        for rule in spec.consistency_rules or ():
+            if isinstance(rule, Mapping):
+                self._consistency_rules.append(ConsistencyRule.from_dict(rule))
+            elif hasattr(rule, "if_pred") and hasattr(rule, "then_pred"):
+                self._consistency_rules.append(rule)
+        self._cons_eval = [0] * len(self._consistency_rules)
+        self._cons_pass = [0] * len(self._consistency_rules)
+
+    def update(self, rows: Iterable[Mapping[str, Any]]) -> "QualityAccumulator":
+        """Ingest one chunk or stream of rows."""
+        fresh_col = self._spec.freshness_column
+        fresh_enabled = bool(fresh_col and (self._spec.freshness_threshold_seconds or 0) > 0)
+        for row in rows:
+            self._row_count += 1
+            for name in self._required_cols:
+                if not _is_null(row.get(name)):
+                    self._comp_non_null[name] += 1
+            for name in self._unique_cols:
+                val = row.get(name)
+                if not _is_null(val):
+                    self._unique_total[name] += 1
+                    self._unique_seen[name].add(val)
+            for col in self._range_cols:
+                num = _coerce_number(row.get(col.name))
+                if num is None:
+                    continue
+                self._range_total[col.name] += 1
+                if (col.min_value is None or num >= col.min_value) and (
+                    col.max_value is None or num <= col.max_value
+                ):
+                    self._range_in[col.name] += 1
+            for name, compiled in self._pattern_cols:
+                val = row.get(name)
+                if _is_null(val):
+                    continue
+                self._pattern_total[name] += 1
+                if compiled.fullmatch(str(val)):
+                    self._pattern_matched[name] += 1
+            if fresh_enabled:
+                ts = _coerce_datetime(row.get(fresh_col))
+                if ts is not None:
+                    self._parsed_timestamps += 1
+                    if self._max_timestamp is None or ts > self._max_timestamp:
+                        self._max_timestamp = ts
+            for idx, rule in enumerate(self._consistency_rules):
+                res = evaluate_rule(rule, row)
+                if res is not None:
+                    self._cons_eval[idx] += 1
+                    if res:
+                        self._cons_pass[idx] += 1
+        return self
+
+    def merge(self, other: "QualityAccumulator") -> "QualityAccumulator":
+        """Merge another accumulator over a disjoint partition with the same spec."""
+        if (
+            self._required_cols != other._required_cols
+            or self._unique_cols != other._unique_cols
+            or [c.name for c in self._range_cols] != [c.name for c in other._range_cols]
+            or [n for n, _ in self._pattern_cols] != [n for n, _ in other._pattern_cols]
+            or len(self._consistency_rules) != len(other._consistency_rules)
+        ):
+            raise ValueError("cannot merge QualityAccumulators with incompatible specs")
+        self._row_count += other._row_count
+        for name in self._required_cols:
+            self._comp_non_null[name] += other._comp_non_null[name]
+        for name in self._unique_cols:
+            self._unique_total[name] += other._unique_total[name]
+            self._unique_seen[name].update(other._unique_seen[name])
+        for col in self._range_cols:
+            self._range_total[col.name] += other._range_total[col.name]
+            self._range_in[col.name] += other._range_in[col.name]
+        for name, _ in self._pattern_cols:
+            self._pattern_total[name] += other._pattern_total[name]
+            self._pattern_matched[name] += other._pattern_matched[name]
+        self._parsed_timestamps += other._parsed_timestamps
+        if other._max_timestamp is not None and (
+            self._max_timestamp is None or other._max_timestamp > self._max_timestamp
+        ):
+            self._max_timestamp = other._max_timestamp
+        for idx in range(len(self._consistency_rules)):
+            self._cons_eval[idx] += other._cons_eval[idx]
+            self._cons_pass[idx] += other._cons_pass[idx]
+        return self
+
+    def finalize(
+        self,
+        *,
+        now: datetime | None = None,
+        strict_determinism: bool = False,
+    ) -> ProfileResult:
+        """Produce the immutable ``ProfileResult`` matching ``QualityProfiler.profile``."""
+        breakdown: list[DimensionScore] = []
+
+        if self._required_cols:
+            total = self._row_count * len(self._required_cols)
+            non_null = sum(self._comp_non_null.values())
+            per_col = {
+                name: (self._comp_non_null[name] / self._row_count) if self._row_count else 1.0
+                for name in self._required_cols
+            }
+            breakdown.append(
+                DimensionScore("completeness", (non_null / total) if total else 1.0, total, non_null, {"per_column": per_col})
+            )
+
+        if self._unique_cols:
+            total = sum(self._unique_total.values())
+            distinct = sum(len(self._unique_seen[name]) for name in self._unique_cols)
+            per_col = {
+                name: (len(self._unique_seen[name]) / self._unique_total[name]) if self._unique_total[name] else 1.0
+                for name in self._unique_cols
+            }
+            breakdown.append(
+                DimensionScore("uniqueness", (distinct / total) if total else 1.0, total, distinct, {"per_column": per_col})
+            )
+
+        if self._range_cols:
+            total = sum(self._range_total.values())
+            in_bounds = sum(self._range_in.values())
+            per_col = {
+                c.name: (self._range_in[c.name] / self._range_total[c.name]) if self._range_total[c.name] else 1.0
+                for c in self._range_cols
+            }
+            breakdown.append(
+                DimensionScore("range", (in_bounds / total) if total else 1.0, total, in_bounds, {"per_column": per_col})
+            )
+
+        if self._pattern_cols:
+            total = sum(self._pattern_total.values())
+            matched = sum(self._pattern_matched.values())
+            per_col = {
+                name: (self._pattern_matched[name] / self._pattern_total[name]) if self._pattern_total[name] else 1.0
+                for name, _ in self._pattern_cols
+            }
+            breakdown.append(
+                DimensionScore("pattern", (matched / total) if total else 1.0, total, matched, {"per_column": per_col})
+            )
+
+        threshold = self._spec.freshness_threshold_seconds
+        if self._spec.freshness_column and threshold is not None and threshold > 0:
+            implicit_clock = now is None
+            if implicit_clock and strict_determinism:
+                raise ValueError("now is required when freshness_column is configured under strict_determinism=True")
+            reference = now or datetime.now(timezone.utc)
+            if self._max_timestamp is None:
+                details: dict[str, Any] = {"reason": "no_parseable_timestamp"}
+                if implicit_clock:
+                    details["implicit_clock"] = True
+                breakdown.append(DimensionScore("freshness", 0.0, self._row_count, 0, details))
+            else:
+                elapsed = (reference - self._max_timestamp).total_seconds()
+                if elapsed <= threshold:
+                    score = 1.0
+                elif elapsed >= 2 * threshold:
+                    score = 0.0
+                else:
+                    score = 1.0 - (elapsed - threshold) / threshold
+                score = max(0.0, min(1.0, score))
+                details = {"elapsed_seconds": round(elapsed, 3), "threshold_seconds": threshold}
+                if implicit_clock:
+                    details["implicit_clock"] = True
+                breakdown.append(
+                    DimensionScore("freshness", score, self._row_count, self._parsed_timestamps, details)
+                )
+
+        if self._consistency_rules:
+            total_eval = sum(self._cons_eval)
+            total_pass = sum(self._cons_pass)
+            per_rule = [
+                {
+                    "description": rule.description,
+                    "evaluated": self._cons_eval[idx],
+                    "passed": self._cons_pass[idx],
+                    "score": (self._cons_pass[idx] / self._cons_eval[idx]) if self._cons_eval[idx] else 1.0,
+                }
+                for idx, rule in enumerate(self._consistency_rules)
+            ]
+            breakdown.append(
+                DimensionScore(
+                    "consistency",
+                    (total_pass / total_eval) if total_eval else 1.0,
+                    total_eval,
+                    total_pass,
+                    {"per_rule": per_rule},
+                )
+            )
+
+        dimensions = {item.dimension: item.score for item in breakdown}
+        return ProfileResult(
+            row_count=self._row_count,
+            overall_score=QualityProfiler._weighted_overall(dimensions, self._spec.weights),
+            dimensions=dimensions,
+            breakdown=tuple(breakdown),
+        )

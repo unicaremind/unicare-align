@@ -295,6 +295,15 @@ _CODE_SYSTEMS = {"LN": "http://loinc.org", "LOINC": "http://loinc.org",
 _ACT_CODE = "http://terminology.hl7.org/CodeSystem/v3-ActCode"
 _NULL_FLAVOR = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor"
 _ID_TYPE = "http://terminology.hl7.org/CodeSystem/v2-0203"
+_INTERPRETATION_SYSTEM = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation"
+# HL7 Table 0078 -> v3-ObservationInterpretation codes
+_INTERPRETATION_CODES = {
+    "L": "Low", "H": "High", "LL": "Critical low", "HH": "Critical high",
+    "A": "Abnormal", "AA": "Critical abnormal", "N": "Normal",
+    "POS": "Positive", "NEG": "Negative", "U": "Significant change up",
+    "D": "Significant change down", "B": "Better", "W": "Worse",
+    "S": "Susceptible", "R": "Resistant", "I": "Intermediate",
+}
 
 
 class _Encoding:
@@ -538,6 +547,8 @@ def _hl7v2_to_fhir_r4(parsed_hl7: Any, default_timezone: str | None) -> list[dic
             encounter["period"] = {k: v for k, v in (("start", start), ("end", end)) if v}
         resources.append(encounter)
 
+    encounter_ref = next((r["id"] for r in resources if r.get("resourceType") == "Encounter"), None)
+    observations: list[dict[str, Any]] = []
     for index, obx in enumerate(segments.get("OBX", []), start=1):
         observation: dict[str, Any] = {
             "resourceType": "Observation",
@@ -553,7 +564,57 @@ def _hl7v2_to_fhir_r4(parsed_hl7: Any, default_timezone: str | None) -> list[dic
         reference_range = enc.unescape(_field_raw(obx, 7)).strip()
         if reference_range:
             observation["referenceRange"] = [{"text": reference_range}]
+        # OBX-8 abnormal flags -> Observation.interpretation (v3-ObservationInterpretation)
+        interpretations: list[dict[str, Any]] = []
+        for rep in enc.repetitions(_field_raw(obx, 8)):
+            flag_text = _comp(enc.components(rep), 0)
+            if not flag_text:
+                continue
+            flag_code = _code(flag_text).upper()
+            if flag_code in _INTERPRETATION_CODES:
+                interpretations.append({
+                    "coding": [{
+                        "system": _INTERPRETATION_SYSTEM,
+                        "code": flag_code,
+                        "display": _INTERPRETATION_CODES[flag_code],
+                    }]
+                })
+            else:
+                interpretations.append({"text": flag_text})
+        if interpretations:
+            observation["interpretation"] = interpretations
+        observations.append(observation)
         resources.append(observation)
+
+    # NTE-3 notes attached to the last Observation (when present)
+    if observations:
+        notes = []
+        for nte in segments.get("NTE", []):
+            note_text = enc.unescape(_field_raw(nte, 3)).strip()
+            if note_text:
+                notes.append({"text": note_text})
+        if notes:
+            observations[-1]["note"] = notes
+
+    # DG1 diagnosis segments -> FHIR Condition resources
+    for index, dg1 in enumerate(segments.get("DG1", []), start=1):
+        diag_components = _first_components(enc, dg1, 3)
+        diag_text = enc.unescape(_field_raw(dg1, 4)).strip()
+        code_concept = _coding(diag_components)
+        if diag_text and "text" not in code_concept:
+            code_concept["text"] = diag_text
+        condition: dict[str, Any] = {
+            "resourceType": "Condition",
+            "id": f"condition-{index}",
+            "subject": {"reference": f"Patient/{patient_ref}"},
+            "code": code_concept,
+        }
+        if encounter_ref:
+            condition["encounter"] = {"reference": f"Encounter/{encounter_ref}"}
+        recorded = _fhir_datetime(_comp(_first_components(enc, dg1, 5), 0), default_timezone)
+        if recorded:
+            condition["recordedDate"] = recorded
+        resources.append(condition)
     return resources
 
 
