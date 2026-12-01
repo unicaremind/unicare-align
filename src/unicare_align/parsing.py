@@ -139,7 +139,7 @@ def _field(fields: list[str], index: int) -> str:
 
 
 def hl7v2_to_fhir(
-    parsed_hl7: Any, *, profile: str = "unicareos-standardization-v1",
+    parsed_hl7: Any, *, profile: str = "fhir-r4-v2",
     default_timezone: str | None = None,
 ) -> list[dict[str, Any]]:
     """Map PID, the first PV1 and every OBX to Patient, Encounter and Observations.
@@ -208,7 +208,7 @@ def hl7v2_to_fhir(
 
 
 def records_to_fhir_observations(
-    records: list[dict[str, Any]], *, profile: str = "unicareos-standardization-v1",
+    records: list[dict[str, Any]], *, profile: str = "fhir-r4-v2",
 ) -> list[dict[str, Any]]:
     """One Observation per record from ``lab_loinc``/``lab_code`` and ``value``/``result``."""
     _validate_profile(profile)
@@ -231,7 +231,7 @@ def records_to_fhir_observations(
 
 def transform_to_target(
     source_format: str, target_format: str, parsed_data: Any,
-    *, profile: str = "unicareos-standardization-v1", default_timezone: str | None = None,
+    *, profile: str = "fhir-r4-v2", default_timezone: str | None = None,
 ) -> Any:
     """Produce the target payload: FHIR resources, the parsed JSON, or a record list."""
     _validate_profile(profile)

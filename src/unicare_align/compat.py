@@ -94,23 +94,97 @@ COMPAT_PROFILES: Mapping[str, ProfileMetadata] = {
 }
 
 
+@dataclass(frozen=True)
+class DeprecationNotice:
+    """Structured v1.0.0 migration notice for a legacy compatibility profile."""
+
+    profile: str
+    domain: str
+    replacement: str
+    removal_or_default_change_version: str = "1.0.0"
+    notes: str = ""
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "profile": self.profile,
+            "domain": self.domain,
+            "replacement": self.replacement,
+            "target_version": self.removal_or_default_change_version,
+            "notes": self.notes,
+        }
+
+
+V1_DEFAULT_PROFILES: Mapping[str, str] = dict(RECOMMENDED_PROFILES)
+
+
 def is_compat_profile(profile: str) -> bool:
     """Return True if ``profile`` is a legacy compatibility profile."""
     return profile in COMPAT_PROFILES
 
 
 def recommended_profile_for(domain: str) -> str:
-    """Return the recommended standard profile for ``domain`` (format|batch|units|parsing)."""
+    """Return the recommended standard profile for ``domain``."""
     if domain not in RECOMMENDED_PROFILES:
         supported = ", ".join(sorted(RECOMMENDED_PROFILES))
         raise ValueError(f"no recommended profile registered for domain {domain!r} (known: {supported})")
     return RECOMMENDED_PROFILES[domain]
 
 
+def check_profile_deprecation(profile: str) -> DeprecationNotice | None:
+    """Return a ``DeprecationNotice`` if ``profile`` is a legacy compat profile."""
+    meta = COMPAT_PROFILES.get(profile)
+    if meta is None:
+        return None
+    return DeprecationNotice(
+        profile=meta.name,
+        domain=meta.domain,
+        replacement=meta.replacement or recommended_profile_for(meta.domain),
+        notes=meta.notes,
+    )
+
+
+def warn_if_compat_profile(profile: str, *, stacklevel: int = 2) -> DeprecationNotice | None:
+    """Emit a ``DeprecationWarning`` if ``profile`` is a legacy compat profile."""
+    import warnings
+
+    notice = check_profile_deprecation(profile)
+    if notice is not None:
+        warnings.warn(
+            f"Profile {notice.profile!r} (domain={notice.domain}) is a legacy compatibility "
+            f"profile; v1.0.0 will switch defaults to {notice.replacement!r}.",
+            DeprecationWarning,
+            stacklevel=stacklevel,
+        )
+    return notice
+
+
+def audit_v1_readiness(configured_profiles: Mapping[str, str]) -> dict[str, object]:
+    """Audit a caller's ``{domain: profile}`` map for v1.0.0 default-switch readiness."""
+    deprecations: list[dict[str, str]] = []
+    unknown_domains: list[str] = []
+    for domain, profile in sorted(configured_profiles.items()):
+        if domain not in RECOMMENDED_PROFILES:
+            unknown_domains.append(domain)
+        notice = check_profile_deprecation(profile)
+        if notice is not None:
+            deprecations.append(notice.to_dict())
+    return {
+        "v1_ready": len(deprecations) == 0 and len(unknown_domains) == 0,
+        "deprecations": deprecations,
+        "unknown_domains": unknown_domains,
+        "v1_defaults": dict(V1_DEFAULT_PROFILES),
+    }
+
+
 __all__ = [
     "COMPAT_PROFILES",
+    "DeprecationNotice",
     "ProfileMetadata",
     "RECOMMENDED_PROFILES",
+    "V1_DEFAULT_PROFILES",
+    "audit_v1_readiness",
+    "check_profile_deprecation",
     "is_compat_profile",
     "recommended_profile_for",
+    "warn_if_compat_profile",
 ]

@@ -6,7 +6,35 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
+First stable `1.0.0` release of `unicare-align` — zero-dependency,
+deterministic healthcare AI data governance processing core.
+
+### Breaking Changes
+- **Default profiles switched to standard `v2` profiles** (`V1_DEFAULT_PROFILES`):
+  - `standardize_record`, `render_datetime`, `format_record`, `standardize_records`, `standardize_batch` → `iso8601-v2`
+  - `standardize_vitals` → `units-v2`
+  - `hl7v2_to_fhir`, `records_to_fhir_observations`, `transform_to_target` → `fhir-r4-v2`
+  - `clean_record`, `evaluate_record_quality` → `cleaning-v2`
+  - `apply_transform_rules`, `apply_transform_rules_batch` → `transform-v2`
+  - All legacy UniCareOS compatibility profiles (`unicareos-*-v1`, `portable-v1`)
+    remain explicitly selectable by name and byte-for-byte pinned for replay
+    (see `docs/V1_MIGRATION.md`).
+
 ### Added
+- **v1.0.0 migration & contract validation**:
+  - `V1_DEFAULT_PROFILES`, `DeprecationNotice`, `check_profile_deprecation`,
+    `warn_if_compat_profile`, and `audit_v1_readiness` in `unicare_align.compat`.
+  - Runtime wire contract validators (`validate_dataset_manifest_wire`,
+    `validate_drift_report_wire`, `validate_lab_unit_receipt_wire`,
+    `validate_linkage_report_wire`, and unified `validate_wire_payload`) in
+    `unicare_align.contracts`.
+  - CLI `validate-contract` and `audit-v1` commands plus `docs/V1_MIGRATION.md`.
+  - Expanded cross-language Golden Test Corpus (`conformance/golden/vectors_v1.json`)
+    covering `canonical_digest`, `ucum`, `lab_units`, `deid`,
+    `patient_grouped_split`, `hl7v2_fhir_r4_v2`, `drift_metrics`, `linkage`,
+    and `timeline`.
 - **v0.8.0 capabilities**:
   - Deterministic EMPI record linkage engine (`unicare_align.linkage`): blocking
     keys, 6 field comparators (`exact`, `casefold_trim`, `digits_only`,

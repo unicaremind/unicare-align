@@ -14,8 +14,8 @@ import sys
 from typing import Any, Sequence
 
 from . import __version__
-from .compat import RECOMMENDED_PROFILES
-from .contracts import batch_standardization_to_dict
+from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
+from .contracts import WIRE_VALIDATORS, batch_standardization_to_dict, validate_wire_payload
 from .drift import BaselineProfile, build_baseline_profile, detect_drift
 from .engine import DataEngine
 from .parsing import hl7v2_to_fhir, parse_hl7v2
@@ -206,6 +206,28 @@ def _cmd_timeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_validate_contract(args: argparse.Namespace) -> int:
+    payload = json.loads(_read_text(args.input))
+    try:
+        validate_wire_payload(args.contract, payload)
+    except ValueError as exc:
+        _emit_json({"valid": False, "contract": args.contract, "error": str(exc)})
+        return 2
+    _emit_json({"valid": True, "contract": args.contract})
+    return 0
+
+
+def _cmd_audit_v1(args: argparse.Namespace) -> int:
+    profiles = json.loads(_read_text(args.input))
+    if not isinstance(profiles, dict):
+        raise ValueError("profiles input must be a JSON object mapping domain -> profile")
+    report = audit_v1_readiness(profiles)
+    _emit_json(report)
+    if args.strict and not report["v1_ready"]:
+        return 2
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -271,6 +293,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_tl.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
     p_tl.add_argument("--gap-hours", type=float, default=72.0, help="Episode inactivity gap in hours (default: 72)")
     p_tl.set_defaults(func=_cmd_timeline)
+
+    p_vc = sub.add_parser("validate-contract", help="Validate a JSON payload against a named wire contract")
+    p_vc.add_argument("contract", choices=sorted(WIRE_VALIDATORS), help="Wire contract name")
+    p_vc.add_argument("input", help="Path to JSON file or '-' for stdin")
+    p_vc.set_defaults(func=_cmd_validate_contract)
+
+    p_av1 = sub.add_parser("audit-v1", help="Audit a {domain: profile} JSON map for v1.0.0 readiness")
+    p_av1.add_argument("input", help="Path to JSON file or '-' for stdin")
+    p_av1.add_argument("--strict", action="store_true", help="Exit with code 2 if any legacy compat profile is present")
+    p_av1.set_defaults(func=_cmd_audit_v1)
 
     return parser
 

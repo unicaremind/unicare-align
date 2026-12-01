@@ -3,13 +3,13 @@ from unicare_align import standardize_record, standardize_records
 
 def test_format_rules_are_deterministic_and_preserve_unknown_fields():
     result = standardize_record({
-        "date": "03/17/2026",
+        "date": "2026/03/17",
         "active": "yes",
         "gender": "F",
         "source_value": "kept",
     })
     assert result == {
-        "date": "2026-03-17T00:00:00Z",
+        "date": "2026-03-17T00:00:00",
         "active": True,
         "gender": "female",
         "source_value": "kept",

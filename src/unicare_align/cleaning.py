@@ -196,7 +196,7 @@ _STAGES: dict[str, Callable[[dict, Mapping, list[str]], dict]] = {
 
 def clean_record(
     data: Mapping[str, Any], config: Mapping[str, Any] | None = None,
-    *, profile: str = "unicareos-cleaning-v1",
+    *, profile: str = "cleaning-v2",
 ) -> CleaningResult:
     """Run the eight cleaning stages in order and score the result.
 
@@ -234,7 +234,7 @@ def clean_record(
 
 def evaluate_record_quality(
     data: Mapping[str, Any], config: Mapping[str, Any] | None = None,
-    *, now_epoch: float | None = None, profile: str = "unicareos-cleaning-v1",
+    *, now_epoch: float | None = None, profile: str = "cleaning-v2",
 ) -> dict[str, float]:
     """Five-dimension record quality: completeness, uniqueness, range, pattern, freshness.
 

@@ -32,7 +32,7 @@ def test_parse_hl7v2_accepts_cr_lf_and_crlf():
 
 
 def test_hl7v2_to_fhir_compatibility_output():
-    resources = hl7v2_to_fhir(parse_hl7v2(ADT))
+    resources = hl7v2_to_fhir(parse_hl7v2(ADT), profile="unicareos-standardization-v1")
     patient, encounter, obs1, obs2 = resources
     assert patient == {
         "resourceType": "Patient", "id": "P001", "identifier": [{"value": "P001"}],
@@ -50,13 +50,13 @@ def test_hl7v2_to_fhir_compatibility_output():
 
 
 def test_empty_obx3_falls_back_to_positional_code():
-    resources = hl7v2_to_fhir(parse_hl7v2("MSH|^~\\&\rOBX|1|ST|||x|"))
+    resources = hl7v2_to_fhir(parse_hl7v2("MSH|^~\\&\rOBX|1|ST|||x|"), profile="unicareos-standardization-v1")
     assert resources[0]["code"]["coding"][0]["code"] == "obs-1"
     assert resources[0]["subject"] == {"reference": "Patient/patient-unknown"}
 
 
 def test_hl7_without_pid_uses_placeholders():
-    resources = hl7v2_to_fhir(parse_hl7v2("MSH|^~\\&\rPV1|1|"))
+    resources = hl7v2_to_fhir(parse_hl7v2("MSH|^~\\&\rPV1|1|"), profile="unicareos-standardization-v1")
     assert resources == [{"resourceType": "Encounter", "id": "encounter-unknown", "status": "in-progress",
                           "subject": {"reference": "Patient/patient-unknown"}, "class": {"code": "AMB"}}]
 
@@ -93,7 +93,7 @@ def test_validate_parsed():
 
 def test_transform_to_target():
     records = {"records": [{"lab_loinc": "2345-7", "value": 5.4}, {"lab_code": "GLU"}]}
-    obs = transform_to_target("json", "fhir", records)
+    obs = transform_to_target("json", "fhir", records, profile="unicareos-standardization-v1")
     assert [o["code"]["coding"][0]["code"] for o in obs] == ["2345-7", "GLU"]
     assert [o["valueString"] for o in obs] == ["5.4", ""]
     assert transform_to_target("json", "json", records) is records

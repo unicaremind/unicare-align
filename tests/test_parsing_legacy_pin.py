@@ -89,10 +89,10 @@ ALIGN = SimpleNamespace(
     detect=parsing.detect_format,
     parse=parsing.parse_payload,
     validate=parsing.validate_parsed,
-    transform=parsing.transform_to_target,
+    transform=lambda sf, tf, pd: parsing.transform_to_target(sf, tf, pd, profile="unicareos-standardization-v1"),
     validate_resource=parsing.validate_fhir_structure,
     parse_hl7=parsing.parse_hl7v2,
-    hl7_to_fhir=parsing.hl7v2_to_fhir,
+    hl7_to_fhir=lambda hl7: parsing.hl7v2_to_fhir(hl7, profile="unicareos-standardization-v1"),
 )
 
 

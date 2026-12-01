@@ -82,8 +82,8 @@ def random_cases(rng: random.Random):
 
 
 ALIGN = SimpleNamespace(
-    clean=lambda data, ctx: cleaning.clean_record(data, ctx),
-    quality=lambda data, ctx: cleaning.evaluate_record_quality(data, ctx, now_epoch=PINNED_NOW),
+    clean=lambda data, ctx: cleaning.clean_record(data, ctx, profile="unicareos-cleaning-v1"),
+    quality=lambda data, ctx: cleaning.evaluate_record_quality(data, ctx, now_epoch=PINNED_NOW, profile="unicareos-cleaning-v1"),
     mapping=lambda data, mappings: cleaning.apply_field_mappings(data, mappings),
 )
 

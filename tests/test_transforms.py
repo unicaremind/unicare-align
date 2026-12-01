@@ -38,11 +38,11 @@ def test_conversion_failure_names_value_and_type():
 
 
 def test_compatibility_quirks_are_kept():
-    # Documented in docs/TRANSFORMS.md; fixed only in a later profile.
+    # Documented in docs/TRANSFORMS.md; explicitly select unicareos-transform-v1.
     out = apply_transform_rules({"f": "false", "s": ""}, [
         TransformRule("f", "flag", "bool"),
         TransformRule("s", "text", "string", transform_func="uppercase"),
-    ])
+    ], profile="unicareos-transform-v1")
     assert out == {"flag": True, "text": None}
 
 
@@ -67,4 +67,4 @@ def test_batch_reports_every_rejection_with_its_index():
     assert result.records == ({"n": 1},)
     assert [(r.index, r.error.split(":")[0]) for r in result.rejected] == [
         (1, "ValueError"), (2, "ValueError"), (3, "ValueError")]
-    assert result.rules_version == "transform-legacy-0.1.0"
+    assert result.rules_version == "transform-0.2.0"

@@ -40,12 +40,13 @@ def test_gender_precedence_preserves_unselected_sex(profile):
 def test_default_replay_behavior_is_frozen():
     record = {'date': '2026/03/17', 'birth_date': 20260317, 'gender': 'M', 'sex': 'F',
               'timestamp': '2026-03-17T08:30:00+08:00'}
-    assert standardize_record(record) == {
+    # v1.0.0 default is iso8601-v2; portable-v1 remains frozen when requested explicitly
+    assert standardize_record(record) == standardize_record(record, format_profile='iso8601-v2')
+    assert standardize_record(record, format_profile='portable-v1') == {
         'date': '2026/03/17', 'birth_date': 20260317, 'gender': 'male', 'sex': 'female',
         'timestamp': '2026-03-17T08:30:00+08:00Z',
     }
-    assert standardize_record({'date': '03-17-2026'}) == {'date': '2026-03-17T00:00:00Z'}
-    assert standardize_record(record) == standardize_record(record, format_profile='portable-v1')
+    assert standardize_record({'date': '03-17-2026'}, format_profile='portable-v1') == {'date': '2026-03-17T00:00:00Z'}
 
 
 def test_compatibility_profile_intentionally_reproduces_legacy_suffix():

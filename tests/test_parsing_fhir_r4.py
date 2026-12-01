@@ -102,7 +102,7 @@ def test_time_without_offset_needs_default_timezone():
     with pytest.raises(ValueError, match="default_timezone"):
         hl7v2_to_fhir(parse_hl7v2(message), profile=V2, default_timezone="+25:00")
     with pytest.raises(ValueError, match="fhir-r4-v2 profile only"):
-        hl7v2_to_fhir(parse_hl7v2(message), default_timezone="+08:00")
+        hl7v2_to_fhir(parse_hl7v2(message), profile="unicareos-standardization-v1", default_timezone="+08:00")
 
 
 def test_custom_encoding_characters_and_escapes():
@@ -128,9 +128,9 @@ def test_records_path():
 
 
 def test_compatibility_profile_is_unchanged():
-    legacy = hl7v2_to_fhir(parse_hl7v2(ADT))
+    legacy = hl7v2_to_fhir(parse_hl7v2(ADT), profile="unicareos-standardization-v1")
     assert legacy[0]["gender"] == "m" and legacy[0]["birthDate"] == "19800102"
-    assert transform_to_target("hl7", "fhir", parse_hl7v2(ADT)) == legacy
+    assert transform_to_target("hl7", "fhir", parse_hl7v2(ADT), profile="unicareos-standardization-v1") == legacy
 
 
 

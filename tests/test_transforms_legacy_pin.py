@@ -57,7 +57,7 @@ def random_cases(rng: random.Random):
 def _outcome(record, rules):
     try:
         return ["ok", portable.apply_transform_rules(record, [portable.TransformRule(*r) for r in rules],
-                                                     transforms=CUSTOM)]
+                                                     transforms=CUSTOM, profile="unicareos-transform-v1")]
     except Exception as exc:  # noqa: BLE001 — the legacy comparison matched exceptions too
         return ["raise", f"{type(exc).__name__}: {exc}"]
 

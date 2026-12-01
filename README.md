@@ -90,11 +90,11 @@ two explicit groups (inspectable via `unicare_align.compat`):
 | Record cleaning | `cleaning-v2` | `unicareos-cleaning-v1` | `cleaning-v2` uses `canonical_digest` deduplication and strict type coercion. |
 | Rule transforms | `transform-v2` | `unicareos-transform-v1` | `transform-v2` enforces strict bool/int/float coercion and preserves empty strings. |
 
-**Migration note:** During `0.x`, function defaults remain on historical
-profiles so existing replay pipelines do not silently change outputs. **New
-open-source callers should explicitly pass `RECOMMENDED_PROFILES[...]`** (or
-`"iso8601-v2"`, `"units-v2"`, `"fhir-r4-v2"`, `"cleaning-v2"`, `"transform-v2"`).
-Switching function defaults to the recommended standard profiles is scheduled for `1.0.0`.
+**v1.0.0 default profiles:** As of `1.0.0`, all entry points default directly to
+the recommended standard profiles (`iso8601-v2`, `units-v2`, `fhir-r4-v2`,
+`cleaning-v2`, `transform-v2`). Legacy UniCareOS compatibility profiles remain
+explicitly selectable by name for historical replay (see
+[docs/V1_MIGRATION.md](docs/V1_MIGRATION.md)).
 
 ## Modules & Documentation
 

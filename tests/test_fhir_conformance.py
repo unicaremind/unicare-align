@@ -92,7 +92,7 @@ def test_v2_output_conforms_on_a_seeded_random_corpus():
 
 def test_conformance_check_rejects_the_compatibility_profile():
     """Guards the guard: the legacy output is known non-conformant and must fail here."""
-    errors = [e for r in hl7v2_to_fhir(parse_hl7v2(ADT)) for e in conformance_errors(r)]
+    errors = [e for r in hl7v2_to_fhir(parse_hl7v2(ADT), profile="unicareos-standardization-v1") for e in conformance_errors(r)]
     assert any(e.startswith("Patient") for e in errors)       # birthDate 19800102
     assert any(e.startswith("Observation") for e in errors)   # non-FHIR "unit" key
     assert "Patient.gender='m'" in errors

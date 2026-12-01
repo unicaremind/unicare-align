@@ -120,7 +120,7 @@ class VitalsResult:
     issues: tuple[dict[str, str], ...] = ()
 
 
-def standardize_vitals(record: Mapping[str, Any], *, profile: str = "unicareos-units-v1") -> VitalsResult:
+def standardize_vitals(record: Mapping[str, Any], *, profile: str = "units-v2") -> VitalsResult:
     """Convert temperature, weight and height to celsius, kg and cm.
 
     A vital is considered when both its value and unit fields are present.

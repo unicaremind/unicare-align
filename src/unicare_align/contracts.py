@@ -308,3 +308,123 @@ def handoff_from_dict(value: Mapping[str, Any]) -> SemanticHandoffPackage:
 def canonical_json(value: Mapping[str, Any]) -> str:
     _validate_json(dict(value))
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False)
+
+
+DATASET_MANIFEST_REQUIRED = {
+    "contract_version", "dataset_id", "dataset_version", "record_count",
+    "content_digest", "source_snapshot_refs", "pipeline_version",
+    "deid_policy_ref", "rules_versions", "cohort_summary",
+    "split_summary", "metadata", "manifest_digest",
+}
+DRIFT_REPORT_REQUIRED = {
+    "status", "baseline_profile_id", "baseline_digest",
+    "observed_row_count", "columns", "rules_version",
+}
+LAB_UNIT_RECEIPT_REQUIRED = {
+    "value", "unit", "original_value", "original_unit",
+    "canonical_from_unit", "dimension", "method",
+    "source_authority", "rounding_mode", "rules_version", "receipt_digest",
+}
+LAB_UNIT_RECEIPT_OPTIONAL = {
+    "factor", "offset", "analyte_code", "used_molar_mass",
+    "table_id", "table_version", "table_digest", "decimal_places",
+}
+LINKAGE_REPORT_REQUIRED = {
+    "record_count", "candidate_pairs_evaluated", "match_count",
+    "clerical_review_count", "cluster_count", "matches",
+    "clerical_reviews", "clusters", "record_to_cluster",
+    "report_digest", "rules_version",
+}
+
+
+def validate_dataset_manifest_wire(value: Mapping[str, Any]) -> None:
+    _validate_object(value, DATASET_MANIFEST_REQUIRED, "dataset manifest")
+    _validate_json(dict(value))
+    if value["contract_version"] != "dataset-manifest-0.1.0":
+        raise ValueError("dataset manifest contract_version must be dataset-manifest-0.1.0")
+    for field in ("dataset_id", "dataset_version", "pipeline_version"):
+        _validate_string(value[field], field, nonempty=True)
+    if type(value["record_count"]) is not int or value["record_count"] < 0:
+        raise ValueError("record_count must be a non-negative integer")
+    _validate_digest(value["content_digest"], "content_digest")
+    _validate_digest(value["manifest_digest"], "manifest_digest")
+    _validate_strings(value["source_snapshot_refs"], "source_snapshot_refs")
+    if not value["source_snapshot_refs"]:
+        raise ValueError("source_snapshot_refs must be non-empty")
+    if value["deid_policy_ref"] is not None:
+        _validate_string(value["deid_policy_ref"], "deid_policy_ref")
+    if not isinstance(value["rules_versions"], dict) or not isinstance(value["metadata"], dict):
+        raise ValueError("rules_versions and metadata must be objects")
+
+
+def validate_drift_report_wire(value: Mapping[str, Any]) -> None:
+    _validate_object(value, DRIFT_REPORT_REQUIRED, "drift report")
+    _validate_json(dict(value))
+    if value["status"] not in ("OK", "WARN", "ALERT"):
+        raise ValueError("drift report status must be OK, WARN, or ALERT")
+    _validate_string(value["baseline_profile_id"], "baseline_profile_id", nonempty=True)
+    _validate_digest(value["baseline_digest"], "baseline_digest")
+    if type(value["observed_row_count"]) is not int or value["observed_row_count"] < 0:
+        raise ValueError("observed_row_count must be a non-negative integer")
+    _validate_string(value["rules_version"], "rules_version", nonempty=True)
+    if not isinstance(value["columns"], list):
+        raise ValueError("columns must be an array")
+
+
+def validate_lab_unit_receipt_wire(value: Mapping[str, Any]) -> None:
+    if not isinstance(value, Mapping):
+        raise ValueError("lab unit receipt must be an object")
+    missing = sorted(LAB_UNIT_RECEIPT_REQUIRED - set(value))
+    if missing:
+        raise ValueError(f"lab unit receipt missing fields: {', '.join(missing)}")
+    extra = sorted(set(value) - (LAB_UNIT_RECEIPT_REQUIRED | LAB_UNIT_RECEIPT_OPTIONAL))
+    if extra:
+        raise ValueError(f"lab unit receipt has unexpected fields: {', '.join(extra)}")
+    _validate_json(dict(value))
+    for field in ("value", "unit", "original_value", "original_unit", "canonical_from_unit", "dimension", "source_authority", "rules_version"):
+        _validate_string(value[field], field, nonempty=True)
+    if value["method"] not in (
+        "identity", "dimensional_linear", "temperature_affine",
+        "stoichiometric_molar_mass", "custom_rule_forward", "custom_rule_inverse",
+    ):
+        raise ValueError("invalid lab unit receipt method")
+    if value["rounding_mode"] not in ("ROUND_HALF_UP", "ROUND_HALF_EVEN", "ROUND_UP", "ROUND_DOWN"):
+        raise ValueError("invalid lab unit receipt rounding_mode")
+    _validate_digest(value["receipt_digest"], "receipt_digest")
+    if "table_digest" in value:
+        _validate_digest(value["table_digest"], "table_digest")
+
+
+def validate_linkage_report_wire(value: Mapping[str, Any]) -> None:
+    _validate_object(value, LINKAGE_REPORT_REQUIRED, "linkage report")
+    _validate_json(dict(value))
+    for field in ("record_count", "candidate_pairs_evaluated", "match_count", "clerical_review_count", "cluster_count"):
+        if type(value[field]) is not int or value[field] < 0:
+            raise ValueError(f"{field} must be a non-negative integer")
+    for field in ("matches", "clerical_reviews", "clusters"):
+        if not isinstance(value[field], list):
+            raise ValueError(f"{field} must be an array")
+    if not isinstance(value["record_to_cluster"], dict):
+        raise ValueError("record_to_cluster must be an object")
+    _validate_digest(value["report_digest"], "report_digest")
+    _validate_string(value["rules_version"], "rules_version", nonempty=True)
+
+
+WIRE_VALIDATORS = {
+    "processing-result": validate_processing_result_wire,
+    "semantic-handoff": validate_handoff_wire,
+    "batch-standardization": validate_batch_standardization_wire,
+    "dataset-manifest": validate_dataset_manifest_wire,
+    "drift-report": validate_drift_report_wire,
+    "lab-unit-receipt": validate_lab_unit_receipt_wire,
+    "linkage-report": validate_linkage_report_wire,
+}
+
+
+def validate_wire_payload(contract_name: str, value: Mapping[str, Any]) -> None:
+    """Validate a serialized JSON wire payload against a named contract."""
+    validator = WIRE_VALIDATORS.get(contract_name)
+    if validator is None:
+        supported = ", ".join(sorted(WIRE_VALIDATORS))
+        raise ValueError(f"unsupported wire contract {contract_name!r} (known: {supported})")
+    validator(value)

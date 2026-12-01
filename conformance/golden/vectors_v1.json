@@ -277,6 +277,69 @@
     ],
     "hl7": "MSH|^~\\&|HIS|HOSP|LAB|HOSP|20261108100000+0800||ORU^R01|MSG007|P|2.5\rPID|1||P10001^^^HOSP^MR||ZHANG^SAN||19850615|M\rPV1|1|O|||||||||||||||||V20261108\rOBR|1|PLACER-01|FILLER-01|24323-8^Comprehensive metabolic panel^LN|||20261108093000+0800|||||||||||||||20261108101500+0800|||F\rOBX|1|NM|2345-7^Glucose^LN||7.8|mmol/L^mmol/L^UCUM|3.9-6.1|H|||F|||20261108093000+0800\rNTE|1|L|Fasting sample confirmed\rDG1|1|I10|E11.9^Type 2 diabetes mellitus without complications^I10||20261108100000+0800\rORC|NW|ORD-5001|FIL-5001||IP||||20261108102000+0800\rRXE|1^BID|860975^Metformin 500 MG Oral Tablet^RXNORM|500||mg^mg^UCUM||Take with meals"
   },
+  "lab_units": {
+    "analyte_code": "2345-7",
+    "decimal_places": 3,
+    "expected_receipt": {
+      "analyte_code": "2345-7",
+      "canonical_from_unit": "mg/dL",
+      "decimal_places": 3,
+      "dimension": "mass_concentration->molar_concentration",
+      "factor": "0.05550744909966917560336597171",
+      "method": "stoichiometric_molar_mass",
+      "original_unit": "mg/dL",
+      "original_value": "90",
+      "receipt_digest": "cb8b8265556669adbb2ddbb77c4b71f587f2b60f74b05da41bf72c69ef77450a",
+      "rounding_mode": "ROUND_HALF_UP",
+      "rules_version": "lab-units-0.1.0",
+      "source_authority": "IUPAC-2021",
+      "table_digest": "72329409878482bb3598052a19a65c34129ccd5bf9e6cb55af262b59dee0697c",
+      "table_id": "golden-lis",
+      "table_version": "1.0.0",
+      "unit": "mmol/L",
+      "used_molar_mass": "180.156",
+      "value": "4.996"
+    },
+    "from_unit": "mg/dL",
+    "table": {
+      "analyte_rules": [
+        {
+          "analyte_code": "2345-7",
+          "canonical_unit": "mmol/L",
+          "molar_mass_g_per_mol": "180.156",
+          "source_authority": "IUPAC-2021"
+        }
+      ],
+      "custom_rules": [],
+      "table_id": "golden-lis",
+      "table_version": "1.0.0"
+    },
+    "to_unit": "mmol/L",
+    "value": "90"
+  },
+  "linkage": {
+    "expected_record_to_cluster": {
+      "H1": "empi-49b8f8dda9c49597",
+      "L1": "empi-49b8f8dda9c49597"
+    },
+    "expected_report_digest": "ce7684740893486c8d8c65557c91527e02b64a38e0070403a44dbd616f78ca0b",
+    "records": [
+      {
+        "birth_date": "1985-06-15",
+        "gender": "M",
+        "national_id": "110101198506150011",
+        "patient_name": "Zhang San",
+        "record_id": "H1"
+      },
+      {
+        "birth_date": "1985/06/15",
+        "gender": "m",
+        "national_id": "110101198506150011",
+        "patient_name": "Zhang San",
+        "record_id": "L1"
+      }
+    ]
+  },
   "patient_grouped_split": {
     "expected_split_digest": "0e6603abd153ae41fa42006109294ad8f33014a653afe177c92ce93fe49ad013",
     "expected_splits": {
@@ -355,6 +418,34 @@
       }
     ],
     "seed": "golden-v1"
+  },
+  "timeline": {
+    "episode_gap_hours": 72.0,
+    "events": [
+      {
+        "event_id": "E1",
+        "event_type": "lab",
+        "patient_id": "P1",
+        "timestamp": "2026-11-07T12:00:00Z"
+      },
+      {
+        "event_id": "E2",
+        "event_type": "index",
+        "patient_id": "P1",
+        "timestamp": "2026-11-08T12:00:00Z"
+      },
+      {
+        "event_id": "E3",
+        "event_type": "outcome",
+        "patient_id": "P1",
+        "timestamp": "2026-11-08T12:05:00Z"
+      }
+    ],
+    "expected_excluded_future_count": 1,
+    "expected_window_digest": "822d14f0c6e05be1d0a809cb3219765617e778599301511a02090ab9b8d835dc",
+    "index_time": "2026-11-08T12:00:00Z",
+    "lookback_hours": 48.0,
+    "patient_id": "P1"
   },
   "ucum": [
     {

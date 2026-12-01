@@ -151,7 +151,7 @@ def _validate_profile(profile: str) -> None:
 def apply_transform_rules(
     record: Mapping[str, Any], rules: Sequence[TransformRule],
     *, transforms: Mapping[str, Callable[[Any], Any]] | None = None,
-    profile: str = "unicareos-transform-v1",
+    profile: str = "transform-v2",
 ) -> dict[str, Any]:
     """Build one target record from ``rules``, in rule order.
 
@@ -187,7 +187,7 @@ def apply_transform_rules(
 def apply_transform_rules_batch(
     records: Sequence[Mapping[str, Any]], rules: Sequence[TransformRule],
     *, transforms: Mapping[str, Callable[[Any], Any]] | None = None,
-    profile: str = "unicareos-transform-v1",
+    profile: str = "transform-v2",
 ) -> TransformBatchResult:
     """Transform every record. A record failing with ValueError or TypeError is
     reported with its index and error, never dropped silently."""

@@ -8,7 +8,7 @@ from .models import ProcessingResult, QualityReport, Snapshot, StageResult, cano
 try:
     __version__ = _package_version("unicare-align")
 except PackageNotFoundError:
-    __version__ = "0.3.0"
+    __version__ = "1.0.0"
 from .quality import (
     DIMENSIONS as QUALITY_DIMENSIONS,
     AccuracyReferenceProvider,
@@ -52,13 +52,19 @@ from .standardization import (
     standardize_records,
 )
 from .contracts import (
+    WIRE_VALIDATORS,
     canonical_json,
     handoff_from_dict,
     handoff_to_dict,
     processing_result_from_dict,
     processing_result_to_dict,
+    validate_dataset_manifest_wire,
+    validate_drift_report_wire,
     validate_handoff_wire,
+    validate_lab_unit_receipt_wire,
+    validate_linkage_report_wire,
     validate_processing_result_wire,
+    validate_wire_payload,
     batch_standardization_to_dict,
     batch_standardization_from_dict,
     validate_batch_standardization_wire,
@@ -96,10 +102,15 @@ from .transforms import (
 )
 from .compat import (
     COMPAT_PROFILES,
+    DeprecationNotice,
     ProfileMetadata,
     RECOMMENDED_PROFILES,
+    V1_DEFAULT_PROFILES,
+    audit_v1_readiness,
+    check_profile_deprecation,
     is_compat_profile,
     recommended_profile_for,
+    warn_if_compat_profile,
 )
 from .schemas import list_schemas, load_schema
 from .deid import (
@@ -276,11 +287,22 @@ __all__ = [
     "TransformRule",
     "apply_transform_rules",
     "apply_transform_rules_batch",
+    "WIRE_VALIDATORS",
+    "validate_dataset_manifest_wire",
+    "validate_drift_report_wire",
+    "validate_lab_unit_receipt_wire",
+    "validate_linkage_report_wire",
+    "validate_wire_payload",
     "COMPAT_PROFILES",
+    "DeprecationNotice",
     "ProfileMetadata",
     "RECOMMENDED_PROFILES",
+    "V1_DEFAULT_PROFILES",
+    "audit_v1_readiness",
+    "check_profile_deprecation",
     "is_compat_profile",
     "recommended_profile_for",
+    "warn_if_compat_profile",
     "list_schemas",
     "load_schema",
     "DEID_ACTIONS",

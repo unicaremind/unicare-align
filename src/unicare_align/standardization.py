@@ -91,7 +91,7 @@ def _format_datetime(value: Any, profile: str) -> str | None:
 
 
 def standardize_record(
-    record: Mapping[str, Any], *, format_profile: str = "portable-v1",
+    record: Mapping[str, Any], *, format_profile: str = "iso8601-v2",
 ) -> dict[str, Any]:
     """Return a new record under an explicit versioned format profile.
 
@@ -160,7 +160,7 @@ def parse_datetime(value: Any) -> datetime | None:
 
 
 def render_datetime(
-    value: datetime, *, target: str = "iso8601", format_profile: str = "unicareos-iso8601-v1",
+    value: datetime, *, target: str = "iso8601", format_profile: str = "iso8601-v2",
 ) -> str | None:
     """Render a datetime for ``target``.
 
@@ -217,7 +217,7 @@ def normalize_gender(value: Any) -> str | None:
 
 
 def format_record(
-    record: Mapping[str, Any], *, format_profile: str = "unicareos-iso8601-v1",
+    record: Mapping[str, Any], *, format_profile: str = "iso8601-v2",
     datetime_target: str = "iso8601",
 ) -> FormatResult:
     """Normalize date, boolean and gender fields and count what was normalized.
@@ -256,7 +256,7 @@ def format_record(
 
 
 def standardize_records(
-    records: list[Mapping[str, Any]], *, format_profile: str = "portable-v1",
+    records: list[Mapping[str, Any]], *, format_profile: str = "iso8601-v2",
 ) -> list[dict[str, Any]]:
     _validate_format_profile(format_profile)
     return [standardize_record(record, format_profile=format_profile) for record in records]
@@ -281,7 +281,7 @@ def standardize_batch(
     records: list[Mapping[str, Any]],
     *,
     profile: tuple[FieldSpec, ...] = (),
-    format_profile: str = "portable-v1",
+    format_profile: str = "iso8601-v2",
 ) -> BatchStandardizationResult:
     """Validate then standardize a batch without persistence or review routing."""
     _validate_format_profile(format_profile)

@@ -11,15 +11,21 @@ from pathlib import Path
 import pytest
 
 from unicare_align import (
+    LabConversionTable,
+    LabUnitConverter,
+    build_patient_timelines,
     canonical_digest,
     canonicalize_ucum,
     compute_date_shift_days,
     compute_jsd,
     compute_psi,
     convert_ucum,
+    default_patient_linkage_config,
     deterministic_date_shift,
+    extract_leakage_free_window,
     hl7v2_to_fhir,
     hmac_pseudonym,
+    link_records,
     parse_hl7v2,
     patient_grouped_split,
 )
@@ -124,3 +130,33 @@ def test_golden_drift_metrics():
     assert compute_jsd(case["jsd"]["expected"], case["jsd"]["actual"]) == pytest.approx(
         case["jsd"]["expected_jsd"], rel=1e-9, abs=1e-9
     )
+
+
+def test_golden_lab_units_linkage_and_timeline():
+    corpus = _load_corpus()
+
+    lu = corpus["lab_units"]
+    table = LabConversionTable.from_dict(lu["table"])
+    receipt = LabUnitConverter(table=table).convert(
+        lu["value"],
+        lu["from_unit"],
+        lu["to_unit"],
+        analyte_code=lu["analyte_code"],
+        decimal_places=lu["decimal_places"],
+    )
+    assert receipt.to_dict() == lu["expected_receipt"]
+
+    lk = corpus["linkage"]
+    link_rep = link_records(lk["records"], default_patient_linkage_config())
+    assert link_rep.report_digest == lk["expected_report_digest"]
+    assert dict(link_rep.record_to_cluster) == lk["expected_record_to_cluster"]
+
+    tl = corpus["timeline"]
+    timelines = build_patient_timelines(tl["events"], episode_gap_hours=tl["episode_gap_hours"])
+    win = extract_leakage_free_window(
+        timelines[tl["patient_id"]],
+        index_time=tl["index_time"],
+        lookback_hours=tl["lookback_hours"],
+    )
+    assert win.window_digest == tl["expected_window_digest"]
+    assert win.excluded_future_count == tl["expected_excluded_future_count"]

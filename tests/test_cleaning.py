@@ -7,7 +7,7 @@ from unicare_align.cleaning import CLEANING_STAGES
 def test_all_eight_stages_run_in_order_and_record_rules_version():
     result = clean_record({"a": 1})
     assert result.stages_completed == CLEANING_STAGES
-    assert result.rules_version == "cleaning-legacy-0.1.0"
+    assert result.rules_version == "cleaning-0.2.0"
 
 
 def test_type_coercion_and_failure_warning():
