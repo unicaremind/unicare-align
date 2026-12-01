@@ -18,6 +18,15 @@ wire contracts independently under `schemas/`.
   `LinkageConfig.blocking_schemes` (multi-pass deduplicated blocking) and
   `max_block_size` (`LinkageReport.skipped_blocks`), plus
   `QualityAccumulator(..., max_unique_tracked=...)` high-cardinality cap.
+- **Clinical free-text de-identification & section-aware chunking**:
+  - `unicare_align.text_deid`: `deidentify_text()` & `is_valid_cn_id_card()`
+    (GB 11643-1999 checksum-verified CN ID card, CN mobile, SSN, email,
+    labeled MRN/name, dates, `custom_terms`, `placeholder`/`hmac` modes, and
+    PHI-free span audit receipts).
+  - `unicare_align.clinical_chunking`: `chunk_clinical_text()` bilingual
+    clinical heading recognition, sentence-boundary splitting with overlap,
+    and content-addressed provenance anchors.
+  - CLI `deid-text` and `chunk-text` subcommands.
 
 ## [1.0.0] - 2026-12-01
 

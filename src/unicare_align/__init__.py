@@ -202,6 +202,19 @@ from .fhir_bundle import (
     validate_fhir_bundle_references,
     write_fhir_ndjson,
 )
+from .text_deid import (
+    TEXT_DEID_RULES_VERSION,
+    DeidSpan,
+    TextDeidResult,
+    deidentify_text,
+    is_valid_cn_id_card,
+)
+from .clinical_chunking import (
+    CHUNKING_RULES_VERSION,
+    ChunkingResult,
+    ClinicalChunk,
+    chunk_clinical_text,
+)
 
 __all__ = [
     "__version__",
@@ -388,4 +401,13 @@ __all__ = [
     "iter_fhir_ndjson",
     "validate_fhir_bundle_references",
     "write_fhir_ndjson",
+    "TEXT_DEID_RULES_VERSION",
+    "DeidSpan",
+    "TextDeidResult",
+    "deidentify_text",
+    "is_valid_cn_id_card",
+    "CHUNKING_RULES_VERSION",
+    "ChunkingResult",
+    "ClinicalChunk",
+    "chunk_clinical_text",
 ]

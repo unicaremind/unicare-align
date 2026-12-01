@@ -14,8 +14,10 @@ import sys
 from typing import Any, Sequence
 
 from . import __version__
+from .clinical_chunking import chunk_clinical_text
 from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
 from .contracts import WIRE_VALIDATORS, batch_standardization_to_dict, validate_wire_payload
+from .text_deid import deidentify_text
 from .drift import BaselineProfile, build_baseline_profile, detect_drift
 from .engine import DataEngine
 from .fhir_bundle import SUPPORTED_BUNDLE_TYPES, build_fhir_bundle, write_fhir_ndjson
@@ -234,6 +236,32 @@ def _cmd_audit_v1(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_deid_text(args: argparse.Namespace) -> int:
+    raw = _read_text(args.input)
+    res = deidentify_text(
+        raw,
+        mode=args.mode,
+        secret=args.secret,
+        tenant_id=args.tenant_id,
+        redact_dates=not args.keep_dates,
+        custom_terms=tuple(args.custom_term or ()),
+    )
+    _emit_json(res.to_dict())
+    return 0
+
+
+def _cmd_chunk_text(args: argparse.Namespace) -> int:
+    raw = _read_text(args.input)
+    res = chunk_clinical_text(
+        raw,
+        source_record_id=args.record_id,
+        max_chars=args.max_chars,
+        overlap_chars=args.overlap_chars,
+    )
+    _emit_json(res.to_dict())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -311,6 +339,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_av1.add_argument("input", help="Path to JSON file or '-' for stdin")
     p_av1.add_argument("--strict", action="store_true", help="Exit with code 2 if any legacy compat profile is present")
     p_av1.set_defaults(func=_cmd_audit_v1)
+
+    p_dt = sub.add_parser("deid-text", help="Deterministically redact PII/PHI spans from clinical free text")
+    p_dt.add_argument("input", help="Path to text file or '-' for stdin")
+    p_dt.add_argument("--mode", choices=("placeholder", "hmac"), default="placeholder")
+    p_dt.add_argument("--secret", default=None, help="HMAC secret (required for --mode hmac)")
+    p_dt.add_argument("--tenant-id", default=None, help="Tenant scope (required for --mode hmac)")
+    p_dt.add_argument("--keep-dates", action="store_true", help="Do not redact calendar dates")
+    p_dt.add_argument("--custom-term", action="append", default=[], help="Additional exact term to redact")
+    p_dt.set_defaults(func=_cmd_deid_text)
+
+    p_ct = sub.add_parser("chunk-text", help="Split clinical note into section-aware provenance chunks")
+    p_ct.add_argument("input", help="Path to text file or '-' for stdin")
+    p_ct.add_argument("--record-id", required=True, help="Source record identifier for provenance")
+    p_ct.add_argument("--max-chars", type=int, default=512)
+    p_ct.add_argument("--overlap-chars", type=int, default=64)
+    p_ct.set_defaults(func=_cmd_chunk_text)
 
     return parser
 
