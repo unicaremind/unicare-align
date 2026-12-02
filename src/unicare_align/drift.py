@@ -534,15 +534,158 @@ def detect_drift(
     )
 
 
+@dataclass(frozen=True)
+class SiteComparisonPair:
+    """Zero-raw-data distribution & schema comparison between two sites' baselines."""
+
+    site_a: str
+    site_b: str
+    status: str  # "OK" | "WARN" | "ALERT"
+    missing_columns_in_a: tuple[str, ...]
+    missing_columns_in_b: tuple[str, ...]
+    column_diffs: tuple[dict[str, Any], ...]
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "site_a": self.site_a,
+            "site_b": self.site_b,
+            "status": self.status,
+            "missing_columns_in_a": list(self.missing_columns_in_a),
+            "missing_columns_in_b": list(self.missing_columns_in_b),
+            "column_diffs": [dict(d) for d in self.column_diffs],
+        }
+
+
+@dataclass(frozen=True)
+class MultiSiteComparisonReport:
+    """Multi-site federated pre-flight comparison built strictly from BaselineProfiles."""
+
+    site_ids: tuple[str, ...]
+    status: str  # "OK" | "WARN" | "ALERT"
+    pairs: tuple[SiteComparisonPair, ...]
+    report_digest: str
+    rules_version: str = DRIFT_RULES_VERSION
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "site_ids": list(self.site_ids),
+            "status": self.status,
+            "pairs": [p.to_dict() for p in self.pairs],
+            "report_digest": self.report_digest,
+            "rules_version": self.rules_version,
+        }
+
+
+def compare_site_baselines(
+    site_baselines: Mapping[str, BaselineProfile],
+    *,
+    jsd_warn: float = 0.1,
+    jsd_alert: float = 0.25,
+    null_delta_warn: float = 0.05,
+    null_delta_alert: float = 0.15,
+    median_rel_delta_warn: float = 0.15,
+    median_rel_delta_alert: float = 0.35,
+) -> MultiSiteComparisonReport:
+    """Compare multiple sites' ``BaselineProfile`` snapshots without exchanging raw rows."""
+    if len(site_baselines) < 2:
+        raise ValueError("at least two site baselines are required for comparison")
+    site_ids = tuple(sorted(site_baselines))
+    pairs: list[SiteComparisonPair] = []
+
+    for i in range(len(site_ids)):
+        for j in range(i + 1, len(site_ids)):
+            sa, sb = site_ids[i], site_ids[j]
+            ba, bb = site_baselines[sa], site_baselines[sb]
+            num_a = {c.column: c for c in ba.numeric}
+            num_b = {c.column: c for c in bb.numeric}
+            cat_a = {c.column: c for c in ba.categorical}
+            cat_b = {c.column: c for c in bb.categorical}
+
+            cols_a = set(num_a) | set(cat_a)
+            cols_b = set(num_b) | set(cat_b)
+            missing_a = tuple(sorted(cols_b - cols_a))
+            missing_b = tuple(sorted(cols_a - cols_b))
+
+            statuses: list[str] = ["OK"]
+            if missing_a or missing_b:
+                statuses.append("ALERT")
+
+            diffs: list[dict[str, Any]] = []
+            for col in sorted(set(num_a) & set(num_b)):
+                ca, cb = num_a[col], num_b[col]
+                null_delta = abs(ca.null_rate - cb.null_rate)
+                denom = max(abs(ca.p50), abs(cb.p50), 1e-6)
+                med_rel = abs(ca.p50 - cb.p50) / denom
+                st = _rank_status((
+                    _threshold_status(null_delta, null_delta_warn, null_delta_alert),
+                    _threshold_status(med_rel, median_rel_delta_warn, median_rel_delta_alert),
+                ))
+                statuses.append(st)
+                diffs.append({
+                    "column": col,
+                    "kind": "numeric",
+                    "status": st,
+                    "p50_a": ca.p50,
+                    "p50_b": cb.p50,
+                    "median_rel_delta": round(med_rel, 6),
+                    "null_rate_delta": round(null_delta, 6),
+                })
+
+            for col in sorted(set(cat_a) & set(cat_b)):
+                ca, cb = cat_a[col], cat_b[col]
+                null_delta = abs(ca.null_rate - cb.null_rate)
+                jsd = compute_jsd(ca.proportions, cb.proportions)
+                st = _rank_status((
+                    _threshold_status(jsd, jsd_warn, jsd_alert),
+                    _threshold_status(null_delta, null_delta_warn, null_delta_alert),
+                ))
+                statuses.append(st)
+                diffs.append({
+                    "column": col,
+                    "kind": "categorical",
+                    "status": st,
+                    "jsd": round(jsd, 6),
+                    "null_rate_delta": round(null_delta, 6),
+                })
+
+            pairs.append(
+                SiteComparisonPair(
+                    site_a=sa,
+                    site_b=sb,
+                    status=_rank_status(statuses),
+                    missing_columns_in_a=missing_a,
+                    missing_columns_in_b=missing_b,
+                    column_diffs=tuple(diffs),
+                )
+            )
+
+    overall = _rank_status(p.status for p in pairs)
+    body = {
+        "site_ids": list(site_ids),
+        "status": overall,
+        "pairs": [p.to_dict() for p in pairs],
+        "rules_version": DRIFT_RULES_VERSION,
+    }
+    return MultiSiteComparisonReport(
+        site_ids=site_ids,
+        status=overall,
+        pairs=tuple(pairs),
+        report_digest=canonical_digest(body),
+    )
+
+
 __all__ = [
     "BaselineProfile",
     "CategoricalColumnBaseline",
     "ColumnDriftResult",
     "DRIFT_RULES_VERSION",
     "DriftReport",
+    "MultiSiteComparisonReport",
     "NumericColumnBaseline",
+    "SiteComparisonPair",
     "UnmappedRateBaseline",
     "build_baseline_profile",
+    "compare_site_baselines",
     "compute_jsd",
     "compute_psi",
     "detect_drift",

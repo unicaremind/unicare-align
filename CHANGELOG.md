@@ -6,6 +6,18 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+### Added
+- **Pre-release privacy risk gate** (`unicare_align.privacy_risk`):
+  `assess_privacy_risk()` ($k$-anonymity & $l$-diversity with PHI-free hashed
+  equivalence-class receipts) and `suppress_violating_records()`, plus CLI
+  `privacy-risk --fail-on-violation`.
+- **Declarative clinical cohort engine** (`unicare_align.cohort`):
+  `build_cohort()` & `CohortCriterion` with sequential CONSORT-style
+  record-level and patient-level attrition funnel, plus CLI `cohort`.
+- **Multi-site federated baseline comparison** (`unicare_align.drift`):
+  `compare_site_baselines()` comparing multiple hospitals' `BaselineProfile`
+  snapshots without exchanging raw patient rows.
+
 ## [1.2.0] - 2026-12-01
 
 ### Added

@@ -16,6 +16,8 @@ from typing import Any, Sequence
 from . import __version__
 from .cda import cda_to_fhir_composition, parse_cda_xml
 from .clinical_chunking import chunk_clinical_text
+from .cohort import build_cohort
+from .privacy_risk import assess_privacy_risk
 from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
 from .dicom_meta import deidentify_dicom_header, parse_dicom_header
 from .fairness import audit_subgroup_fairness
@@ -298,6 +300,29 @@ def _cmd_dicom_inspect(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_privacy_risk(args: argparse.Namespace) -> int:
+    rows = _read_records(args.input)
+    report = assess_privacy_risk(
+        rows,
+        quasi_identifiers=tuple(args.qi),
+        sensitive_columns=tuple(args.sensitive or ()),
+        min_k=args.min_k,
+        min_l=args.min_l,
+    )
+    _emit_json(report.to_dict())
+    if args.fail_on_violation and report.status == "FAIL":
+        return 2
+    return 0
+
+
+def _cmd_cohort(args: argparse.Namespace) -> int:
+    rows = _read_records(args.input)
+    criteria = json.loads(Path(args.criteria).read_text(encoding="utf-8"))
+    res = build_cohort(rows, criteria, cohort_id=args.cohort_id, patient_field=args.patient_field)
+    _emit_json(res.to_dict())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -410,6 +435,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_dcm.add_argument("--secret", default=None)
     p_dcm.add_argument("--tenant-id", default=None)
     p_dcm.set_defaults(func=_cmd_dicom_inspect)
+
+    p_pr = sub.add_parser("privacy-risk", help="Assess k-anonymity and l-diversity re-identification risk")
+    p_pr.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_pr.add_argument("--qi", action="append", required=True, help="Quasi-identifier column(s)")
+    p_pr.add_argument("--sensitive", action="append", default=[], help="Sensitive column(s) for l-diversity")
+    p_pr.add_argument("--min-k", type=int, default=5)
+    p_pr.add_argument("--min-l", type=int, default=2)
+    p_pr.add_argument("--fail-on-violation", action="store_true", help="Exit with code 2 when status is FAIL")
+    p_pr.set_defaults(func=_cmd_privacy_risk)
+
+    p_coh = sub.add_parser("cohort", help="Apply declarative cohort inclusion/exclusion rules with CONSORT funnel")
+    p_coh.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_coh.add_argument("--criteria", required=True, help="Path to JSON array of CohortCriterion objects")
+    p_coh.add_argument("--cohort-id", default="cohort-v1")
+    p_coh.add_argument("--patient-field", default="patient_id")
+    p_coh.set_defaults(func=_cmd_cohort)
 
     return parser
 

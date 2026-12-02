@@ -137,9 +137,12 @@ from .drift import (
     CategoricalColumnBaseline,
     ColumnDriftResult,
     DriftReport,
+    MultiSiteComparisonReport,
     NumericColumnBaseline,
+    SiteComparisonPair,
     UnmappedRateBaseline,
     build_baseline_profile,
+    compare_site_baselines,
     compute_jsd,
     compute_psi,
     detect_drift,
@@ -237,6 +240,21 @@ from .dicom_meta import (
     build_dicom_part10_bytes,
     deidentify_dicom_header,
     parse_dicom_header,
+)
+from .privacy_risk import (
+    PRIVACY_RISK_RULES_VERSION,
+    EquivalenceClassRisk,
+    PrivacyRiskReport,
+    assess_privacy_risk,
+    suppress_violating_records,
+)
+from .cohort import (
+    COHORT_RULES_VERSION,
+    SUPPORTED_COHORT_OPS,
+    AttritionStep,
+    CohortCriterion,
+    CohortResult,
+    build_cohort,
 )
 
 __all__ = [
@@ -450,4 +468,18 @@ __all__ = [
     "build_dicom_part10_bytes",
     "deidentify_dicom_header",
     "parse_dicom_header",
+    "MultiSiteComparisonReport",
+    "SiteComparisonPair",
+    "compare_site_baselines",
+    "PRIVACY_RISK_RULES_VERSION",
+    "EquivalenceClassRisk",
+    "PrivacyRiskReport",
+    "assess_privacy_risk",
+    "suppress_violating_records",
+    "COHORT_RULES_VERSION",
+    "SUPPORTED_COHORT_OPS",
+    "AttritionStep",
+    "CohortCriterion",
+    "CohortResult",
+    "build_cohort",
 ]
