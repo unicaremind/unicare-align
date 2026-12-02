@@ -1,0 +1,30 @@
+site_name: UniCare Align
+site_description: Portable, deterministic, zero-dependency healthcare AI data governance processing core
+repo_url: https://github.com/unicaremind/unicare-align
+repo_name: unicaremind/unicare-align
+theme:
+  name: material
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - content.code.copy
+nav:
+  - Home: README.md
+  - Changelog: CHANGELOG.md
+  - Architecture & Contracts:
+      - Identity & Replay Contract: docs/IDENTITY_CONTRACT.md
+      - Wire Validation: docs/WIRE_VALIDATION.md
+      - v0.x to v1.0 Migration: docs/V1_MIGRATION.md
+      - Benchmarks (100k Rows): docs/BENCHMARKS.md
+  - Core Processing:
+      - Parsing & HL7 -> FHIR: docs/PARSING.md
+      - Format Profiles: docs/FORMAT_PROFILES.md
+      - Vital & UCUM Units: docs/UCUM_UNITS.md
+      - Cleaning: docs/CLEANING.md
+      - Transforms: docs/TRANSFORMS.md
+      - Canonical Alignment: docs/CANONICAL.md
+      - Quality Profiling: docs/QUALITY.md
+  - Healthcare AI Governance:
+      - De-Identification: docs/DEIDENTIFICATION.md
+      - Drift & Dataset Manifests: docs/DRIFT_AND_DATASET.md
+      - EMPI Linkage & Timelines: docs/LINKAGE_AND_TIMELINE.md
