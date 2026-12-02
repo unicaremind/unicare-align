@@ -269,6 +269,13 @@ from .arrow_bridge import (
     iter_arrow_batches_as_dicts,
     profile_arrow,
     split_arrow,
+    write_omop_parquet,
+)
+from .omop_bulk import (
+    OMOP_BULK_RULES_VERSION,
+    OMOP_TABLES,
+    OmopBulkReport,
+    stream_fhir_ndjson_to_omop_dir,
 )
 from .multimodal import (
     MULTIMODAL_RULES_VERSION,
@@ -513,6 +520,11 @@ __all__ = [
     "iter_arrow_batches_as_dicts",
     "profile_arrow",
     "split_arrow",
+    "write_omop_parquet",
+    "OMOP_BULK_RULES_VERSION",
+    "OMOP_TABLES",
+    "OmopBulkReport",
+    "stream_fhir_ndjson_to_omop_dir",
     "MULTIMODAL_RULES_VERSION",
     "MultimodalDeidPackage",
     "MultimodalDicomDeid",

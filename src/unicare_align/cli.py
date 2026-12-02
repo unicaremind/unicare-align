@@ -19,6 +19,7 @@ from .clinical_chunking import chunk_clinical_text
 from .cohort import build_cohort
 from .multimodal import run_multimodal_deid_pipeline
 from .omop import fhir_to_omop
+from .omop_bulk import stream_fhir_ndjson_to_omop_dir
 from .privacy_risk import assess_privacy_risk
 from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
 from .dicom_meta import deidentify_dicom_header, parse_dicom_header
@@ -333,6 +334,18 @@ def _cmd_fhir_to_omop(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_bulk_fhir_to_omop(args: argparse.Namespace) -> int:
+    concept_map = json.loads(Path(args.concept_map).read_text(encoding="utf-8")) if args.concept_map else None
+    report = stream_fhir_ndjson_to_omop_dir(
+        args.inputs,
+        args.output_dir,
+        concept_map=concept_map,
+        chunk_size=args.chunk_size,
+    )
+    _emit_json(report.to_dict())
+    return 0
+
+
 def _cmd_multimodal_deid(args: argparse.Namespace) -> int:
     payload = json.loads(_read_text(args.input))
     if not isinstance(payload, dict):
@@ -491,6 +504,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_omop.add_argument("input", help="Path to FHIR JSON file or '-' for stdin")
     p_omop.add_argument("--concept-map", default=None, help="Optional JSON map of code -> OMOP concept_id")
     p_omop.set_defaults(func=_cmd_fhir_to_omop)
+
+    p_bomop = sub.add_parser(
+        "bulk-fhir-to-omop",
+        help="Stream FHIR Bulk Data ($export) NDJSON file(s) or directory into OMOP CDM v5.4 NDJSON tables",
+    )
+    p_bomop.add_argument("inputs", nargs="+", help="One or more FHIR .ndjson files or directories")
+    p_bomop.add_argument("--output-dir", required=True, help="Directory to write per-table OMOP .ndjson files")
+    p_bomop.add_argument("--concept-map", default=None, help="Optional JSON map of code -> OMOP concept_id")
+    p_bomop.add_argument("--chunk-size", type=int, default=5000, help="Streaming chunk size (default: 5000)")
+    p_bomop.set_defaults(func=_cmd_bulk_fhir_to_omop)
 
     p_mm = sub.add_parser(
         "multimodal-deid",

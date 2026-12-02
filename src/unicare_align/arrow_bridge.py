@@ -13,9 +13,12 @@ into ``QualityAccumulator``, ``detect_drift``, ``deidentify_batch``, and
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 from .dataset import GroupedSplitResult, patient_grouped_split
+from .omop import OmopDataset
+from .omop_bulk import OMOP_TABLES
 from .deid import BatchDeidResult, DeidPolicy, deidentify_batch
 from .drift import BaselineProfile, DriftReport, detect_drift
 from .quality import ProfileResult, QualityAccumulator
@@ -128,10 +131,32 @@ def split_arrow(
     return tables, split
 
 
+def write_omop_parquet(
+    dataset: OmopDataset,
+    output_dir: str | Path,
+) -> dict[str, str]:
+    """Write non-empty OMOP CDM v5.4 tables from ``dataset`` to Parquet files (requires ``[arrow]``)."""
+    pa = _require_pyarrow()
+    import pyarrow.parquet as pq  # type: ignore[import-not-found]
+
+    out_dir = Path(output_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    written: dict[str, str] = {}
+    for table_name in OMOP_TABLES:
+        rows = list(getattr(dataset, table_name))
+        if not rows:
+            continue
+        dest = out_dir / f"{table_name}.parquet"
+        pq.write_table(pa.Table.from_pylist(rows), dest)
+        written[table_name] = str(dest)
+    return written
+
+
 __all__ = [
     "deidentify_arrow",
     "detect_drift_arrow",
     "iter_arrow_batches_as_dicts",
     "profile_arrow",
     "split_arrow",
+    "write_omop_parquet",
 ]
