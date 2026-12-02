@@ -2,6 +2,7 @@ site_name: UniCare Align
 site_description: Portable, deterministic, zero-dependency healthcare AI data governance processing core
 repo_url: https://github.com/unicaremind/unicare-align
 repo_name: unicaremind/unicare-align
+docs_dir: docs
 theme:
   name: material
   features:
@@ -9,22 +10,23 @@ theme:
     - navigation.sections
     - content.code.copy
 nav:
-  - Home: README.md
-  - Changelog: CHANGELOG.md
+  - Home: index.md
   - Architecture & Contracts:
-      - Identity & Replay Contract: docs/IDENTITY_CONTRACT.md
-      - Wire Validation: docs/WIRE_VALIDATION.md
-      - v0.x to v1.0 Migration: docs/V1_MIGRATION.md
-      - Benchmarks (100k Rows): docs/BENCHMARKS.md
+      - Identity & Replay Contract: IDENTITY_CONTRACT.md
+      - Wire Validation: WIRE_VALIDATION.md
+      - v0.x to v1.0 Migration: V1_MIGRATION.md
+      - Migration from UniCareOS: MIGRATION_FROM_UNICAREOS.md
+      - Benchmarks (100k Rows): BENCHMARKS.md
   - Core Processing:
-      - Parsing & HL7 -> FHIR: docs/PARSING.md
-      - Format Profiles: docs/FORMAT_PROFILES.md
-      - Vital & UCUM Units: docs/UCUM_UNITS.md
-      - Cleaning: docs/CLEANING.md
-      - Transforms: docs/TRANSFORMS.md
-      - Canonical Alignment: docs/CANONICAL.md
-      - Quality Profiling: docs/QUALITY.md
+      - Parsing & HL7 -> FHIR: PARSING.md
+      - Format Profiles: FORMAT_PROFILES.md
+      - Vital Units: UNIT_CONVERSIONS.md
+      - UCUM & Lab Units: UCUM_UNITS.md
+      - Cleaning: CLEANING.md
+      - Transforms: TRANSFORMS.md
+      - Canonical Alignment: CANONICAL.md
+      - Quality Profiling: QUALITY.md
   - Healthcare AI Governance:
-      - De-Identification: docs/DEIDENTIFICATION.md
-      - Drift & Dataset Manifests: docs/DRIFT_AND_DATASET.md
-      - EMPI Linkage & Timelines: docs/LINKAGE_AND_TIMELINE.md
+      - De-Identification: DEIDENTIFICATION.md
+      - Drift & Dataset Manifests: DRIFT_AND_DATASET.md
+      - EMPI Linkage & Timelines: LINKAGE_AND_TIMELINE.md

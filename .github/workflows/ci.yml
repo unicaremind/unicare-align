@@ -75,3 +75,19 @@ jobs:
           python -m venv /tmp/verify-venv
           /tmp/verify-venv/bin/pip install --no-deps dist/*.whl
           /tmp/verify-venv/bin/python -c "import unicare_align; assert unicare_align.DataEngine is not None; assert 'processing-result-0.3.0' in unicare_align.list_schemas(); assert unicare_align.load_schema('processing-result-0.3.0')['properties']['contract_version']['const'] == 'processing-result-0.3.0'"
+
+  cross-language-conformance:
+    name: Cross-language Golden Corpus (Node.js)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Verify Golden Corpus byte-for-byte parity in Node.js
+        run: node conformance/golden/verify_golden.mjs
