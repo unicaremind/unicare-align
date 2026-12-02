@@ -116,6 +116,8 @@ explicitly selectable by name for historical replay (see
 | FHIR Bundle & NDJSON | `build_fhir_bundle`, `validate_fhir_bundle_references`, `iter_fhir_ndjson`, `write_fhir_ndjson` | `unicare_align.fhir_bundle` |
 | Clinical text de-id & chunking | `deidentify_text`, `is_valid_cn_id_card`, `chunk_clinical_text` | `unicare_align.text_deid`, `unicare_align.clinical_chunking` |
 | Subgroup fairness, CDA & DICOM | `audit_subgroup_fairness`, `parse_cda_xml`, `cda_to_fhir_composition`, `parse_dicom_header`, `deidentify_dicom_header` | `unicare_align.fairness`, `unicare_align.cda`, `unicare_align.dicom_meta` |
+| Privacy risk gate & cohorts | `assess_privacy_risk`, `suppress_violating_records`, `build_cohort`, `CohortCriterion`, `compare_site_baselines` | `unicare_align.privacy_risk`, `unicare_align.cohort`, `examples/cookbook_multisite_ai_cohort.py` |
+| OMOP CDM v5.4, Arrow & benchmarks | `fhir_to_omop`, `omop_surrogate_id`, `profile_arrow`, `detect_drift_arrow`, `deidentify_arrow`, `split_arrow` | `unicare_align.omop`, `unicare_align.arrow_bridge`, `benchmarks/run_benchmarks.py` |
 | Lineage, handoff & shadow | `LineageSuggestionService`, `build_semantic_handoff`, `compare_outputs` | [docs/MIGRATION_FROM_UNICAREOS.md](docs/MIGRATION_FROM_UNICAREOS.md) |
 | Profile compatibility & CLI | `RECOMMENDED_PROFILES`, `COMPAT_PROFILES`, `python -m unicare_align` | `unicare_align.compat`, `conformance/golden/` |
 

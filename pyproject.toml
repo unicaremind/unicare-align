@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "unicare-align"
-version = "1.2.0"
+version = "1.4.0"
 description = "Portable deterministic data processing engine for healthcare data validation, transformation, quality profiling, lineage, and canonical alignment"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -45,6 +45,7 @@ Issues = "https://github.com/unicaremind/unicare-align/issues"
 Changelog = "https://github.com/unicaremind/unicare-align/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
+arrow = ["pyarrow>=14"]
 test = ["pytest>=8", "jsonschema>=4.18"]
 # FHIR R4B conformance tests (tests/test_fhir_conformance.py); not a runtime dependency.
 conformance = ["fhir.resources>=7.1"]

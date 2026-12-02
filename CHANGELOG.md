@@ -6,6 +6,8 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-02
+
 ### Added
 - **Pre-release privacy risk gate** (`unicare_align.privacy_risk`):
   `assess_privacy_risk()` ($k$-anonymity & $l$-diversity with PHI-free hashed
