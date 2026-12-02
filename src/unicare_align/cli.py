@@ -17,6 +17,7 @@ from . import __version__
 from .cda import cda_to_fhir_composition, parse_cda_xml
 from .clinical_chunking import chunk_clinical_text
 from .cohort import build_cohort
+from .omop import fhir_to_omop
 from .privacy_risk import assess_privacy_risk
 from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
 from .dicom_meta import deidentify_dicom_header, parse_dicom_header
@@ -323,6 +324,14 @@ def _cmd_cohort(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fhir_to_omop(args: argparse.Namespace) -> int:
+    payload = json.loads(_read_text(args.input))
+    concept_map = json.loads(Path(args.concept_map).read_text(encoding="utf-8")) if args.concept_map else None
+    ds = fhir_to_omop(payload, concept_map=concept_map)
+    _emit_json(ds.to_dict())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -451,6 +460,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_coh.add_argument("--cohort-id", default="cohort-v1")
     p_coh.add_argument("--patient-field", default="patient_id")
     p_coh.set_defaults(func=_cmd_cohort)
+
+    p_omop = sub.add_parser("fhir-to-omop", help="Map FHIR R4 Bundle/resources to OMOP CDM v5.4 tables")
+    p_omop.add_argument("input", help="Path to FHIR JSON file or '-' for stdin")
+    p_omop.add_argument("--concept-map", default=None, help="Optional JSON map of code -> OMOP concept_id")
+    p_omop.set_defaults(func=_cmd_fhir_to_omop)
 
     return parser
 

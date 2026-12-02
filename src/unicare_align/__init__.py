@@ -256,6 +256,20 @@ from .cohort import (
     CohortResult,
     build_cohort,
 )
+from .omop import (
+    OMOP_CDM_VERSION,
+    OMOP_RULES_VERSION,
+    OmopDataset,
+    fhir_to_omop,
+    omop_surrogate_id,
+)
+from .arrow_bridge import (
+    deidentify_arrow,
+    detect_drift_arrow,
+    iter_arrow_batches_as_dicts,
+    profile_arrow,
+    split_arrow,
+)
 
 __all__ = [
     "__version__",
@@ -482,4 +496,14 @@ __all__ = [
     "CohortCriterion",
     "CohortResult",
     "build_cohort",
+    "OMOP_CDM_VERSION",
+    "OMOP_RULES_VERSION",
+    "OmopDataset",
+    "fhir_to_omop",
+    "omop_surrogate_id",
+    "deidentify_arrow",
+    "detect_drift_arrow",
+    "iter_arrow_batches_as_dicts",
+    "profile_arrow",
+    "split_arrow",
 ]

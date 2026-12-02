@@ -17,6 +17,15 @@ wire contracts independently under `schemas/`.
 - **Multi-site federated baseline comparison** (`unicare_align.drift`):
   `compare_site_baselines()` comparing multiple hospitals' `BaselineProfile`
   snapshots without exchanging raw patient rows.
+- **OMOP CDM v5.4 mapper, optional Arrow bridge & benchmarks**:
+  - `unicare_align.omop`: `fhir_to_omop()` mapping FHIR R4 resources/Bundles
+    into OMOP CDM v5.4 (`person`, `visit_occurrence`, `condition_occurrence`,
+    `measurement`, `drug_exposure`, `procedure_occurrence`) with deterministic
+    63-bit surrogate IDs and optional external `concept_map`, plus CLI `fhir-to-omop`.
+  - `unicare_align.arrow_bridge`: zero-required-dep columnar streaming bridge
+    (`profile_arrow`, `detect_drift_arrow`, `deidentify_arrow`, `split_arrow`).
+  - `benchmarks/run_benchmarks.py`: zero-dependency throughput & peak-memory
+    benchmark harness.
 
 ## [1.2.0] - 2026-12-01
 
