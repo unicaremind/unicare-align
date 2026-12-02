@@ -215,6 +215,29 @@ from .clinical_chunking import (
     ClinicalChunk,
     chunk_clinical_text,
 )
+from .fairness import (
+    FAIRNESS_RULES_VERSION,
+    FairnessAuditReport,
+    SubgroupAuditResult,
+    SubgroupMetrics,
+    audit_subgroup_fairness,
+)
+from .cda import (
+    CDA_RULES_VERSION,
+    CdaDocument,
+    CdaSection,
+    cda_to_fhir_composition,
+    parse_cda_xml,
+)
+from .dicom_meta import (
+    DICOM_META_RULES_VERSION,
+    DICOM_TAG_KEYWORDS,
+    DicomDeidResult,
+    DicomHeader,
+    build_dicom_part10_bytes,
+    deidentify_dicom_header,
+    parse_dicom_header,
+)
 
 __all__ = [
     "__version__",
@@ -410,4 +433,21 @@ __all__ = [
     "ChunkingResult",
     "ClinicalChunk",
     "chunk_clinical_text",
+    "FAIRNESS_RULES_VERSION",
+    "FairnessAuditReport",
+    "SubgroupAuditResult",
+    "SubgroupMetrics",
+    "audit_subgroup_fairness",
+    "CDA_RULES_VERSION",
+    "CdaDocument",
+    "CdaSection",
+    "cda_to_fhir_composition",
+    "parse_cda_xml",
+    "DICOM_META_RULES_VERSION",
+    "DICOM_TAG_KEYWORDS",
+    "DicomDeidResult",
+    "DicomHeader",
+    "build_dicom_part10_bytes",
+    "deidentify_dicom_header",
+    "parse_dicom_header",
 ]

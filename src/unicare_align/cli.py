@@ -14,8 +14,11 @@ import sys
 from typing import Any, Sequence
 
 from . import __version__
+from .cda import cda_to_fhir_composition, parse_cda_xml
 from .clinical_chunking import chunk_clinical_text
 from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
+from .dicom_meta import deidentify_dicom_header, parse_dicom_header
+from .fairness import audit_subgroup_fairness
 from .contracts import WIRE_VALIDATORS, batch_standardization_to_dict, validate_wire_payload
 from .text_deid import deidentify_text
 from .drift import BaselineProfile, build_baseline_profile, detect_drift
@@ -262,6 +265,39 @@ def _cmd_chunk_text(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fairness_audit(args: argparse.Namespace) -> int:
+    rows = _read_records(args.input)
+    report = audit_subgroup_fairness(
+        rows,
+        group_columns=tuple(args.group),
+        feature_columns=tuple(args.feature or ()),
+        label_column=args.label,
+    )
+    _emit_json(report.to_dict())
+    if args.fail_on_alert and report.status == "ALERT":
+        return 2
+    return 0
+
+
+def _cmd_cda_to_fhir(args: argparse.Namespace) -> int:
+    doc = parse_cda_xml(_read_text(args.input))
+    _emit_json(cda_to_fhir_composition(doc))
+    return 0
+
+
+def _cmd_dicom_inspect(args: argparse.Namespace) -> int:
+    raw_bytes = Path(args.input).read_bytes()
+    header = parse_dicom_header(raw_bytes)
+    if args.deid:
+        if not args.secret or not args.tenant_id:
+            raise ValueError("--deid requires --secret and --tenant-id")
+        res = deidentify_dicom_header(header, secret=args.secret, tenant_id=args.tenant_id)
+        _emit_json(res.to_dict())
+    else:
+        _emit_json(header.to_dict())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -355,6 +391,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_ct.add_argument("--max-chars", type=int, default=512)
     p_ct.add_argument("--overlap-chars", type=int, default=64)
     p_ct.set_defaults(func=_cmd_chunk_text)
+
+    p_fa = sub.add_parser("fairness-audit", help="Audit subgroup representation, missingness disparity, and label skew")
+    p_fa.add_argument("input", help="Path to JSON/JSONL file or '-' for stdin")
+    p_fa.add_argument("--group", action="append", required=True, help="Subgroup column(s) to audit")
+    p_fa.add_argument("--feature", action="append", default=[], help="Feature column(s) for missingness disparity")
+    p_fa.add_argument("--label", default=None, help="Optional binary label column")
+    p_fa.add_argument("--fail-on-alert", action="store_true", help="Exit with code 2 when audit status is ALERT")
+    p_fa.set_defaults(func=_cmd_fairness_audit)
+
+    p_cda = sub.add_parser("cda-to-fhir", help="Parse HL7 CDA / China EMR XML into FHIR R4 Patient + Composition")
+    p_cda.add_argument("input", help="Path to CDA XML file or '-' for stdin")
+    p_cda.set_defaults(func=_cmd_cda_to_fhir)
+
+    p_dcm = sub.add_parser("dicom-inspect", help="Inspect or de-identify a DICOM Part 10 metadata header")
+    p_dcm.add_argument("input", help="Path to DICOM .dcm file")
+    p_dcm.add_argument("--deid", action="store_true", help="Emit deterministically de-identified header tags")
+    p_dcm.add_argument("--secret", default=None)
+    p_dcm.add_argument("--tenant-id", default=None)
+    p_dcm.set_defaults(func=_cmd_dicom_inspect)
 
     return parser
 

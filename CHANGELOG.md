@@ -27,6 +27,15 @@ wire contracts independently under `schemas/`.
     clinical heading recognition, sentence-boundary splitting with overlap,
     and content-addressed provenance anchors.
   - CLI `deid-text` and `chunk-text` subcommands.
+- **Subgroup fairness audit, CDA XML & DICOM metadata headers**:
+  - `unicare_align.fairness`: `audit_subgroup_fairness()` reporting subgroup
+    underrepresentation, per-feature missingness disparity, and label skew.
+  - `unicare_align.cda`: XXE-safe `parse_cda_xml()` (HL7 CDA R2 / China EMR
+    XML) and `cda_to_fhir_composition()`.
+  - `unicare_align.dicom_meta`: pure-Python `parse_dicom_header()` (stopping
+    before Pixel Data) and PS3.15-aligned `deidentify_dicom_header()` with
+    deterministic `2.25.<int>` UID remapping.
+  - CLI `fairness-audit`, `cda-to-fhir`, and `dicom-inspect` subcommands.
 
 ## [1.0.0] - 2026-12-01
 
