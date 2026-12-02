@@ -6,6 +6,8 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-01
+
 ### Added
 - **FHIR R4 Bundle & NDJSON streaming** (`unicare_align.fhir_bundle`):
   `build_fhir_bundle()` (`collection`/`transaction`/`batch`/`document`/`searchset`),

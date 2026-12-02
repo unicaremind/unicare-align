@@ -113,6 +113,9 @@ explicitly selectable by name for historical replay (see
 | Drift & AI dataset contracts | `build_baseline_profile`, `detect_drift`, `patient_grouped_split`, `build_dataset_manifest` | [docs/DRIFT_AND_DATASET.md](docs/DRIFT_AND_DATASET.md) |
 | UCUM & Decimal lab units | `LabUnitConverter`, `LabConversionTable`, `convert_lab_unit`, `convert_ucum`, `canonicalize_ucum` | [docs/UCUM_UNITS.md](docs/UCUM_UNITS.md) |
 | EMPI linkage & clinical timelines | `link_records`, `default_patient_linkage_config`, `build_patient_timelines`, `extract_leakage_free_window` | [docs/LINKAGE_AND_TIMELINE.md](docs/LINKAGE_AND_TIMELINE.md) |
+| FHIR Bundle & NDJSON | `build_fhir_bundle`, `validate_fhir_bundle_references`, `iter_fhir_ndjson`, `write_fhir_ndjson` | `unicare_align.fhir_bundle` |
+| Clinical text de-id & chunking | `deidentify_text`, `is_valid_cn_id_card`, `chunk_clinical_text` | `unicare_align.text_deid`, `unicare_align.clinical_chunking` |
+| Subgroup fairness, CDA & DICOM | `audit_subgroup_fairness`, `parse_cda_xml`, `cda_to_fhir_composition`, `parse_dicom_header`, `deidentify_dicom_header` | `unicare_align.fairness`, `unicare_align.cda`, `unicare_align.dicom_meta` |
 | Lineage, handoff & shadow | `LineageSuggestionService`, `build_semantic_handoff`, `compare_outputs` | [docs/MIGRATION_FROM_UNICAREOS.md](docs/MIGRATION_FROM_UNICAREOS.md) |
 | Profile compatibility & CLI | `RECOMMENDED_PROFILES`, `COMPAT_PROFILES`, `python -m unicare_align` | `unicare_align.compat`, `conformance/golden/` |
 
