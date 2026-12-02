@@ -270,6 +270,13 @@ from .arrow_bridge import (
     profile_arrow,
     split_arrow,
 )
+from .multimodal import (
+    MULTIMODAL_RULES_VERSION,
+    MultimodalDeidPackage,
+    MultimodalDicomDeid,
+    MultimodalNoteDeid,
+    run_multimodal_deid_pipeline,
+)
 
 __all__ = [
     "__version__",
@@ -506,4 +513,9 @@ __all__ = [
     "iter_arrow_batches_as_dicts",
     "profile_arrow",
     "split_arrow",
+    "MULTIMODAL_RULES_VERSION",
+    "MultimodalDeidPackage",
+    "MultimodalDicomDeid",
+    "MultimodalNoteDeid",
+    "run_multimodal_deid_pipeline",
 ]

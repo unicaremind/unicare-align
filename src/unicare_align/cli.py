@@ -17,6 +17,7 @@ from . import __version__
 from .cda import cda_to_fhir_composition, parse_cda_xml
 from .clinical_chunking import chunk_clinical_text
 from .cohort import build_cohort
+from .multimodal import run_multimodal_deid_pipeline
 from .omop import fhir_to_omop
 from .privacy_risk import assess_privacy_risk
 from .compat import RECOMMENDED_PROFILES, audit_v1_readiness
@@ -332,6 +333,31 @@ def _cmd_fhir_to_omop(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_multimodal_deid(args: argparse.Namespace) -> int:
+    payload = json.loads(_read_text(args.input))
+    if not isinstance(payload, dict):
+        raise ValueError("multimodal-deid input must be a JSON object")
+    pkg = run_multimodal_deid_pipeline(
+        secret=args.secret,
+        tenant_id=args.tenant_id,
+        structured_records=payload.get("structured_records", ()),
+        clinical_notes=payload.get("clinical_notes", ()),
+        dicom_assets=payload.get("dicom_assets", ()),
+        policy=args.policy,
+        text_mode=args.text_mode,
+        chunk_notes=not args.no_chunk,
+        quasi_identifiers=tuple(args.qi or ()),
+        sensitive_columns=tuple(args.sensitive or ()),
+        min_k=args.min_k,
+        min_l=args.min_l,
+        package_id=args.package_id,
+    )
+    _emit_json(pkg.to_dict())
+    if args.fail_on_violation and pkg.privacy_risk is not None and pkg.privacy_risk.status == "FAIL":
+        return 2
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="unicare-align",
@@ -465,6 +491,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_omop.add_argument("input", help="Path to FHIR JSON file or '-' for stdin")
     p_omop.add_argument("--concept-map", default=None, help="Optional JSON map of code -> OMOP concept_id")
     p_omop.set_defaults(func=_cmd_fhir_to_omop)
+
+    p_mm = sub.add_parser(
+        "multimodal-deid",
+        help="Run unified structured + clinical text + DICOM de-identification and compliance packaging",
+    )
+    p_mm.add_argument("input", help="Path to multimodal JSON bundle or '-' for stdin")
+    p_mm.add_argument("--tenant-id", required=True, help="Tenant scope for deterministic pseudonyms & UIDs")
+    p_mm.add_argument("--secret", required=True, help="HMAC secret (minimum 16 bytes)")
+    p_mm.add_argument("--policy", default="pipl-clinical", help="Structured deid policy (pipl-clinical|hipaa-safe-harbor)")
+    p_mm.add_argument("--text-mode", choices=("placeholder", "hmac"), default="placeholder")
+    p_mm.add_argument("--no-chunk", action="store_true", help="Disable section-aware RAG chunking of notes")
+    p_mm.add_argument("--qi", action="append", default=[], help="Quasi-identifier column(s) for post-deid privacy risk")
+    p_mm.add_argument("--sensitive", action="append", default=[], help="Sensitive column(s) for l-diversity")
+    p_mm.add_argument("--min-k", type=int, default=5)
+    p_mm.add_argument("--min-l", type=int, default=2)
+    p_mm.add_argument("--package-id", default="multimodal-deid-v1")
+    p_mm.add_argument("--fail-on-violation", action="store_true", help="Exit with code 2 if post-deid privacy risk is FAIL")
+    p_mm.set_defaults(func=_cmd_multimodal_deid)
 
     return parser
 
