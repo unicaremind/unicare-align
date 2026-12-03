@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import math
 import re
 from typing import Any, Callable, Mapping
 
@@ -296,7 +297,7 @@ def evaluate_record_quality(
         "pattern": pattern_score,
         "freshness": freshness,
     }
-    dims["overall"] = sum(dims.values()) / len(dims)
+    dims["overall"] = math.fsum(dims.values()) / len(dims)
     return dims
 
 

@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import math
 import re
 from typing import Any, Iterable, Mapping, Protocol, Sequence
 
@@ -370,7 +371,7 @@ class QualityProfiler:
         if not dimensions:
             return 0.0  # nothing measured: unverified, so a gate fails closed
         if not weights:
-            return sum(dimensions.values()) / len(dimensions)
+            return math.fsum(dimensions.values()) / len(dimensions)
         numerator = denominator = 0.0
         for name, score in dimensions.items():
             weight = float(weights.get(name, 1.0))

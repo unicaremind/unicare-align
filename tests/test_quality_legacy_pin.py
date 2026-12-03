@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
 import random
+import re
 
 from unicare_align import ColumnQualitySpec, ConsistencyRule, DatasetQualitySpec, QualityProfiler
 
@@ -141,23 +142,28 @@ def _result(result):
             [[d.dimension, d.score, d.evaluated, d.passed, d.details] for d in result.breakdown]]
 
 
+def _exc_name(exc: Exception) -> str:
+    # Python 3.13 renamed re.error to re.PatternError (keeping re.error as an alias).
+    return "error" if isinstance(exc, re.error) else type(exc).__name__
+
+
 def case_outcome(case, profiler, column_cls, spec_cls, rule_from_dict):
     out = []
     try:
         spec = build_spec(case, column_cls, spec_cls, rule_from_dict)
     except Exception as exc:  # noqa: BLE001 — construction errors are outcomes too
-        return [["raise", type(exc).__name__]]
+        return [["raise", _exc_name(exc)]]
     try:
         out.append(["ok", _result(profiler.profile(case["rows"], spec, now=NOW))])
     except Exception as exc:  # noqa: BLE001
-        out.append(["raise", type(exc).__name__])
+        out.append(["raise", _exc_name(exc)])
     try:
         result = asyncio.run(profiler.profile_async(case["rows"], spec, now=NOW,
                                                     accuracy_provider=GoldenProvider(case["golden"]),
                                                     tenant_id=case["tenant_id"]))
         out.append(["ok", _result(result)])
     except Exception as exc:  # noqa: BLE001
-        out.append(["raise", type(exc).__name__])
+        out.append(["raise", _exc_name(exc)])
     return out
 
 
