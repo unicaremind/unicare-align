@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "unicare-align"
-version = "1.5.0"
+version = "1.6.0"
 description = "Portable deterministic data processing engine for healthcare data validation, transformation, quality profiling, lineage, and canonical alignment"
 readme = "README.md"
 requires-python = ">=3.11"

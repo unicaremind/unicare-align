@@ -6,6 +6,47 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-03
+
+### Added
+- **Hybrid NER plugin protocol & PHI F2 evaluation harness** (`unicare_align.text_deid`, `text-deid-0.2.0`):
+  - `DetectedSpan` and zero-dependency `PhiSpanDetector` protocol allowing external
+    Presidio / Chinese medical NER / LLM detectors to union with built-in
+    deterministic rules via `deidentify_text(..., extra_detectors=..., min_confidence=...)`.
+  - `evaluate_text_deid()` (`GoldPhiSample`, `GoldPhiSpan`, `EntityEvalMetrics`,
+    `TextDeidEvalReport`) computing PHI-free micro & per-entity Precision, Recall,
+    F1, and recall-weighted F2, plus 12-note Chinese/bilingual EMR benchmark
+    (`benchmarks/text_deid_eval_report.py` & `docs/TEXT_DEID_EVAL_REPORT.md`).
+- **Cross-job dataset lineage DAG & recall impact tracer** (`unicare_align.dataset_lineage`, `dataset-lineage-0.1.0`):
+  - `LineageNode`, `LineageEdge`, `LineageGraph`, `build_lineage_graph()`,
+    `verify_lineage_graph()` (Kahn cycle check, dangling-edge check, tamper-evident
+    digest), backward `trace_provenance()`, and forward consent-withdrawal /
+    source-recall `trace_recall_impact()`.
+- **EDF / EDF+ physiological waveform header de-identifier** (`unicare_align.edf_deid`, `edf-deid-0.1.0`):
+  - Pure-stdlib `parse_edf_header()`, `deidentify_edf_bytes()`, and `build_edf_bytes()`
+    for ECG/EEG/PSG binaries — deterministic patient pseudonymization and date
+    shifting while preserving signal headers and raw waveform sample bytes bit-for-bit.
+- **Four-modality clinical de-identification orchestrator** (`unicare_align.multimodal`, `multimodal-0.2.0`):
+  - Added `MultimodalEdfDeid` and `edf_assets` 4th modality (with
+    `samples_bit_identical` verification and unified cross-modality pseudonym parity)
+    plus `extra_detectors` / `min_confidence` hybrid PHI detection in clinical notes.
+- **Streaming Parquet batch de-identification & OMOP Parquet export** (`unicare_align.arrow_bridge`, optional `[arrow]` extra):
+  - `deidentify_parquet_stream()` (`ParquetDeidReport`, `parquet-deid-0.1.0`) for
+    bounded-memory streaming Parquet de-identification.
+  - `stream_fhir_ndjson_to_omop_parquet()` streaming FHIR Bulk `$export` NDJSON
+    directly into per-table OMOP CDM v5.4 Parquet files with identical
+    `manifest_digest` parity against NDJSON output.
+
+### Fixed
+- **Cross-Python (3.11–3.13) float & regex determinism**: switched float mean
+  accumulations in `cleaning.py` and `quality.py` to `math.fsum(...) / len(...)`
+  so Python 3.11 matches Python 3.12+ Neumaier summation bit-for-bit, and
+  normalized Python 3.13's `re.PatternError` alias in legacy pin tests.
+- **CJK-adjacent email boundary detection**: replaced `\b` anchors in
+  `text_deid._RE_EMAIL` with ASCII lookarounds so emails immediately adjacent to
+  Chinese characters (e.g. `联系邮箱user@example.org。`) are reliably redacted.
+- **Packaging**: removed duplicate `[project.scripts]` table in `pyproject.toml`.
+
 ## [1.5.0] - 2026-12-03
 
 ### Added
