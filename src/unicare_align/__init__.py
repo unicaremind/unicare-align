@@ -291,6 +291,20 @@ from .multimodal import (
     MultimodalNoteDeid,
     run_multimodal_deid_pipeline,
 )
+from .dataset_lineage import (
+    DATASET_LINEAGE_RULES_VERSION,
+    SUPPORTED_NODE_TYPES,
+    LineageEdge,
+    LineageGraph,
+    LineageNode,
+    LineageVerificationReport,
+    ProvenanceChain,
+    RecallImpactReport,
+    build_lineage_graph,
+    trace_provenance,
+    trace_recall_impact,
+    verify_lineage_graph,
+)
 
 __all__ = [
     "__version__",
@@ -544,4 +558,16 @@ __all__ = [
     "MultimodalDicomDeid",
     "MultimodalNoteDeid",
     "run_multimodal_deid_pipeline",
+    "DATASET_LINEAGE_RULES_VERSION",
+    "SUPPORTED_NODE_TYPES",
+    "LineageEdge",
+    "LineageGraph",
+    "LineageNode",
+    "LineageVerificationReport",
+    "ProvenanceChain",
+    "RecallImpactReport",
+    "build_lineage_graph",
+    "trace_provenance",
+    "trace_recall_impact",
+    "verify_lineage_graph",
 ]
