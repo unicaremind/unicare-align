@@ -144,3 +144,64 @@ def test_cli_multimodal_deid_subcommand(tmp_path, capsys) -> None:
     assert len(out["notes"]) == 1
     assert len(out["dicom_assets"]) == 1
     assert "13900139000" not in out["notes"][0]["redacted_text"]
+
+
+def test_multimodal_pipeline_four_modalities_with_edf_and_hybrid_detector() -> None:
+    from unicare_align import DetectedSpan, build_edf_bytes
+
+    class _HospitalNerDetector:
+        def detect(self, text: str):
+            needle = "协和医院心内科"
+            idx = text.find(needle)
+            if idx < 0:
+                return ()
+            return (
+                DetectedSpan(
+                    start=idx,
+                    end=idx + len(needle),
+                    entity_type="HOSPITAL",
+                    confidence=0.95,
+                    rule_id="ner:mock",
+                ),
+            )
+
+    secret = "multimodal-four-modality-secret-2026"
+    tenant = "hospital-beta"
+    dcm = _sample_dicom_bytes("PAT-777")
+    edf = build_edf_bytes(
+        patient_id_field="PAT-777 M 15-MAY-1980 ZHANG_SAN",
+        signal_labels=("ECG I", "ECG II", "PLETH"),
+        sample_payload=b"\x10\x20\x30\x40\x50\x60",
+    )
+    edf_b64 = base64.b64encode(edf).decode("ascii")
+
+    pkg = run_multimodal_deid_pipeline(
+        secret=secret,
+        tenant_id=tenant,
+        structured_records=[{"patient_id": "PAT-777", "name": "张三", "age": 46}],
+        clinical_notes=[
+            {
+                "record_id": "NOTE-777",
+                "patient_id": "PAT-777",
+                "text": "患者于协和医院心内科就诊，伴胸闷。",
+            }
+        ],
+        dicom_assets=[{"asset_id": "CT-777", "dicom_bytes": dcm}],
+        edf_assets=[{"asset_id": "ECG-777", "edf_base64": edf_b64}],
+        extra_detectors=(_HospitalNerDetector(),),
+        min_confidence=0.8,
+        package_id="four-modality-v2",
+    )
+
+    expected_pseudo = hmac_pseudonym("PAT-777", secret=secret, tenant_id=tenant, namespace="patient")
+    assert pkg.structured_records[0]["patient_id"] == expected_pseudo
+    assert pkg.notes[0].patient_pseudonym == expected_pseudo
+    assert pkg.dicom_assets[0].patient_pseudonym == expected_pseudo
+    assert len(pkg.edf_assets) == 1
+    assert pkg.edf_assets[0].patient_pseudonym == expected_pseudo
+    assert pkg.edf_assets[0].samples_bit_identical is True
+    assert pkg.edf_assets[0].signal_labels == ("ECG I", "ECG II", "PLETH")
+    assert "协和医院心内科" not in pkg.notes[0].redacted_text
+    assert "[HOSPITAL]" in pkg.notes[0].redacted_text
+    assert "edf" in pkg.modality_digests
+    assert len(pkg.to_dict()["edf_assets"]) == 1

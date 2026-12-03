@@ -288,6 +288,7 @@ from .multimodal import (
     MULTIMODAL_RULES_VERSION,
     MultimodalDeidPackage,
     MultimodalDicomDeid,
+    MultimodalEdfDeid,
     MultimodalNoteDeid,
     run_multimodal_deid_pipeline,
 )
@@ -564,6 +565,7 @@ __all__ = [
     "MULTIMODAL_RULES_VERSION",
     "MultimodalDeidPackage",
     "MultimodalDicomDeid",
+    "MultimodalEdfDeid",
     "MultimodalNoteDeid",
     "run_multimodal_deid_pipeline",
     "DATASET_LINEAGE_RULES_VERSION",

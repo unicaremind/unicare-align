@@ -1,12 +1,14 @@
 """Unified multimodal clinical de-identification & compliance packaging.
 
 Orchestrates deterministic, referentially consistent de-identification across
-three clinical modalities under a single ``(tenant_id, secret)`` scope:
+four clinical modalities under a single ``(tenant_id, secret)`` scope:
 1. Structured EHR / tabular records (``deidentify_batch``: PIPL or HIPAA Safe Harbor).
-2. Unstructured Chinese/English clinical notes (``deidentify_text`` + optional
-   section-aware ``chunk_clinical_text`` for RAG).
+2. Unstructured Chinese/English clinical notes (``deidentify_text`` with optional
+   hybrid ``PhiSpanDetector`` plugins + section-aware ``chunk_clinical_text`` for RAG).
 3. DICOM Part 10 metadata headers (``parse_dicom_header`` + ``deidentify_dicom_header``
    with deterministic PS3.15 ``2.25.<int>`` UID remapping).
+4. EDF / EDF+ physiological waveforms (``parse_edf_header`` + ``deidentify_edf_bytes``
+   preserving waveform sample bytes bit-for-bit).
 
 Optionally runs a post-deid k-anonymity / l-diversity privacy risk gate
 (``assess_privacy_risk``) on the structured output and seals all modality
@@ -28,11 +30,12 @@ from .deid import (
     pipl_clinical_policy,
 )
 from .dicom_meta import deidentify_dicom_header, parse_dicom_header
+from .edf_deid import deidentify_edf_bytes, parse_edf_header
 from .models import canonical_digest
 from .privacy_risk import PrivacyRiskReport, assess_privacy_risk
-from .text_deid import deidentify_text
+from .text_deid import PhiSpanDetector, deidentify_text
 
-MULTIMODAL_RULES_VERSION = "multimodal-0.1.0"
+MULTIMODAL_RULES_VERSION = "multimodal-0.2.0"
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,34 @@ class MultimodalDicomDeid:
 
 
 @dataclass(frozen=True)
+class MultimodalEdfDeid:
+    asset_id: str
+    patient_pseudonym: str | None
+    edf_patient_id: str
+    shifted_start_date: str
+    date_shift_days: int
+    signal_labels: tuple[str, ...]
+    redacted_fields: tuple[str, ...]
+    samples_bit_identical: bool
+    input_digest: str
+    output_digest: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "asset_id": self.asset_id,
+            "patient_pseudonym": self.patient_pseudonym,
+            "edf_patient_id": self.edf_patient_id,
+            "shifted_start_date": self.shifted_start_date,
+            "date_shift_days": self.date_shift_days,
+            "signal_labels": list(self.signal_labels),
+            "redacted_fields": list(self.redacted_fields),
+            "samples_bit_identical": self.samples_bit_identical,
+            "input_digest": self.input_digest,
+            "output_digest": self.output_digest,
+        }
+
+
+@dataclass(frozen=True)
 class MultimodalDeidPackage:
     package_id: str
     rules_version: str
@@ -96,6 +127,7 @@ class MultimodalDeidPackage:
     privacy_risk: PrivacyRiskReport | None
     modality_digests: dict[str, str]
     package_digest: str
+    edf_assets: tuple[MultimodalEdfDeid, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -109,6 +141,7 @@ class MultimodalDeidPackage:
             "structured_output_digest": self.structured_output_digest,
             "notes": [n.to_dict() for n in self.notes],
             "dicom_assets": [d.to_dict() for d in self.dicom_assets],
+            "edf_assets": [e.to_dict() for e in self.edf_assets],
             "privacy_risk": self.privacy_risk.to_dict() if self.privacy_risk is not None else None,
             "modality_digests": dict(self.modality_digests),
             "package_digest": self.package_digest,
@@ -146,21 +179,26 @@ def run_multimodal_deid_pipeline(
     structured_records: Sequence[Mapping[str, Any]] = (),
     clinical_notes: Sequence[Mapping[str, Any]] = (),
     dicom_assets: Sequence[Mapping[str, Any]] = (),
+    edf_assets: Sequence[Mapping[str, Any]] = (),
     policy: DeidPolicy | str = "pipl-clinical",
     text_mode: str = "placeholder",
     redact_dates: bool = True,
     custom_terms: Sequence[str] = (),
+    extra_detectors: Sequence[PhiSpanDetector] = (),
+    min_confidence: float = 0.0,
     chunk_notes: bool = True,
     max_chunk_chars: int = 512,
     overlap_chars: int = 64,
     dicom_profile: str = "dicom-basic-profile",
+    edf_max_shift_days: int = 365,
+    edf_keep_sex: bool = True,
     quasi_identifiers: Sequence[str] = (),
     sensitive_columns: Sequence[str] = (),
     min_k: int = 5,
     min_l: int = 2,
     package_id: str = "multimodal-deid-v1",
 ) -> MultimodalDeidPackage:
-    """Execute unified deterministic de-identification across structured, text, and DICOM data."""
+    """Execute unified deterministic de-identification across structured, text, DICOM, and EDF/EDF+ data."""
     key_bytes = secret.encode("utf-8") if isinstance(secret, str) else bytes(secret)
     if len(key_bytes) < 16:
         raise ValueError("secret must be at least 16 bytes")
@@ -178,7 +216,7 @@ def run_multimodal_deid_pipeline(
         tenant_id=tenant,
     )
 
-    # 2. Clinical free-text modality (+ optional section-aware RAG chunking)
+    # 2. Clinical free-text modality (+ optional hybrid NER + section-aware RAG chunking)
     note_results: list[MultimodalNoteDeid] = []
     for idx, note in enumerate(clinical_notes):
         record_id = str(note.get("record_id") or f"note-{idx + 1}")
@@ -193,6 +231,8 @@ def run_multimodal_deid_pipeline(
             tenant_id=tenant if text_mode == "hmac" else None,
             redact_dates=redact_dates,
             custom_terms=custom_terms,
+            extra_detectors=extra_detectors,
+            min_confidence=min_confidence,
         )
         chunks_tuple: tuple[dict[str, Any], ...] = ()
         if chunk_notes and t_res.redacted_text.strip():
@@ -248,7 +288,48 @@ def run_multimodal_deid_pipeline(
             )
         )
 
-    # 4. Optional post-deid k-anonymity / l-diversity check on structured output
+    # 4. EDF/EDF+ physiological waveform modality (header-only de-id; samples stay bit-identical)
+    edf_results: list[MultimodalEdfDeid] = []
+    for idx, asset in enumerate(edf_assets):
+        asset_id = str(asset.get("asset_id") or f"edf-{idx + 1}")
+        raw_edf = asset.get("edf_bytes")
+        if raw_edf is None:
+            b64 = asset.get("edf_base64")
+            if not isinstance(b64, str) or not b64.strip():
+                raise ValueError(f"EDF asset {asset_id!r} requires edf_bytes or edf_base64")
+            raw_edf = base64.b64decode(b64)
+        edf_header = parse_edf_header(raw_edf)
+        raw_parts = [p for p in edf_header.patient_id_raw.split() if p]
+        parsed_pid = raw_parts[0] if raw_parts else None
+        pid_raw = asset.get("patient_id") or parsed_pid
+        pid_pseudo = _link_patient_pseudonym(pid_raw, secret=secret, tenant_id=tenant)
+        e_res = deidentify_edf_bytes(
+            raw_edf,
+            secret=secret,
+            tenant_id=tenant,
+            patient_id_override=str(pid_raw) if pid_raw is not None else None,
+            max_shift_days=edf_max_shift_days,
+            keep_sex=edf_keep_sex,
+        )
+        samples_identical = (
+            raw_edf[edf_header.header_bytes :] == e_res.deidentified_bytes[edf_header.header_bytes :]
+        )
+        edf_results.append(
+            MultimodalEdfDeid(
+                asset_id=asset_id,
+                patient_pseudonym=pid_pseudo,
+                edf_patient_id=e_res.pseudonymized_patient_id,
+                shifted_start_date=e_res.shifted_start_date,
+                date_shift_days=e_res.date_shift_days,
+                signal_labels=e_res.signal_labels,
+                redacted_fields=e_res.redacted_fields,
+                samples_bit_identical=samples_identical,
+                input_digest=e_res.input_digest,
+                output_digest=e_res.output_digest,
+            )
+        )
+
+    # 5. Optional post-deid k-anonymity / l-diversity check on structured output
     privacy_report: PrivacyRiskReport | None = None
     qis = tuple(str(c).strip() for c in quasi_identifiers if str(c).strip())
     if qis and batch_res.records:
@@ -264,6 +345,7 @@ def run_multimodal_deid_pipeline(
         "structured": batch_res.output_digest,
         "notes": canonical_digest([n.to_dict() for n in note_results]),
         "dicom": canonical_digest([d.to_dict() for d in dicom_results]),
+        "edf": canonical_digest([e.to_dict() for e in edf_results]),
     }
     if privacy_report is not None:
         modality_digests["privacy_risk"] = privacy_report.report_digest
@@ -289,6 +371,7 @@ def run_multimodal_deid_pipeline(
         structured_output_digest=batch_res.output_digest,
         notes=tuple(note_results),
         dicom_assets=tuple(dicom_results),
+        edf_assets=tuple(edf_results),
         privacy_risk=privacy_report,
         modality_digests=modality_digests,
         package_digest=package_digest,
@@ -299,6 +382,7 @@ __all__ = [
     "MULTIMODAL_RULES_VERSION",
     "MultimodalDeidPackage",
     "MultimodalDicomDeid",
+    "MultimodalEdfDeid",
     "MultimodalNoteDeid",
     "run_multimodal_deid_pipeline",
 ]

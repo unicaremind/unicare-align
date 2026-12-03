@@ -356,6 +356,7 @@ def _cmd_multimodal_deid(args: argparse.Namespace) -> int:
         structured_records=payload.get("structured_records", ()),
         clinical_notes=payload.get("clinical_notes", ()),
         dicom_assets=payload.get("dicom_assets", ()),
+        edf_assets=payload.get("edf_assets", ()),
         policy=args.policy,
         text_mode=args.text_mode,
         chunk_notes=not args.no_chunk,
