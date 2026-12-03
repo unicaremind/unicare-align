@@ -117,7 +117,8 @@ explicitly selectable by name for historical replay (see
 | Clinical text de-id & chunking | `deidentify_text`, `is_valid_cn_id_card`, `chunk_clinical_text` | `unicare_align.text_deid`, `unicare_align.clinical_chunking` |
 | Subgroup fairness, CDA & DICOM | `audit_subgroup_fairness`, `parse_cda_xml`, `cda_to_fhir_composition`, `parse_dicom_header`, `deidentify_dicom_header` | `unicare_align.fairness`, `unicare_align.cda`, `unicare_align.dicom_meta` |
 | Privacy risk gate & cohorts | `assess_privacy_risk`, `suppress_violating_records`, `build_cohort`, `CohortCriterion`, `compare_site_baselines` | `unicare_align.privacy_risk`, `unicare_align.cohort`, `examples/cookbook_multisite_ai_cohort.py` |
-| OMOP CDM v5.4, Arrow & benchmarks | `fhir_to_omop`, `omop_surrogate_id`, `profile_arrow`, `detect_drift_arrow`, `deidentify_arrow`, `split_arrow` | `unicare_align.omop`, `unicare_align.arrow_bridge`, `benchmarks/run_benchmarks.py` |
+| OMOP CDM v5.4, Bulk ETL, Arrow & benchmarks | `fhir_to_omop`, `stream_fhir_ndjson_to_omop_dir`, `write_omop_parquet`, `profile_arrow`, `detect_drift_arrow`, `deidentify_arrow`, `split_arrow` | `unicare_align.omop`, `unicare_align.omop_bulk`, `unicare_align.arrow_bridge`, [docs/BENCHMARKS.md](docs/BENCHMARKS.md) |
+| Unified multimodal de-id | `run_multimodal_deid_pipeline`, `MultimodalDeidPackage` | `unicare_align.multimodal`, CLI `multimodal-deid` |
 | Lineage, handoff & shadow | `LineageSuggestionService`, `build_semantic_handoff`, `compare_outputs` | [docs/MIGRATION_FROM_UNICAREOS.md](docs/MIGRATION_FROM_UNICAREOS.md) |
 | Profile compatibility & CLI | `RECOMMENDED_PROFILES`, `COMPAT_PROFILES`, `python -m unicare_align` | `unicare_align.compat`, `conformance/golden/` |
 

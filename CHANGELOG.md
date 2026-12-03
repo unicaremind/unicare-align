@@ -6,6 +6,31 @@ wire contracts independently under `schemas/`.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-03
+
+### Added
+- **Unified multimodal clinical de-identification orchestrator** (`unicare_align.multimodal`):
+  `run_multimodal_deid_pipeline()` → `MultimodalDeidPackage` orchestrating
+  referentially consistent structured (PIPL/HIPAA), unstructured clinical note
+  (redaction + section-aware RAG chunking), and DICOM Part 10 header (PS3.15
+  `2.25.<int>` UID remapping) de-identification with optional post-deid
+  $k$-anonymity/$l$-diversity check and unified `package_digest`, plus CLI
+  `multimodal-deid`.
+- **Streaming FHIR Bulk Data (`$export`) → OMOP CDM v5.4 ETL & Parquet writer**:
+  - `unicare_align.omop_bulk`: `stream_fhir_ndjson_to_omop_dir()` streaming
+    FHIR Bulk `.ndjson` files/directories in bounded memory into 6 per-table
+    OMOP CDM v5.4 `.ndjson` outputs with streaming SHA-256 `table_digests` and
+    `manifest_digest`, plus CLI `bulk-fhir-to-omop`.
+  - `unicare_align.arrow_bridge`: optional `[arrow]` `write_omop_parquet()`
+    helper exporting non-empty OMOP tables to `.parquet`.
+- **Cross-language Golden Corpus CI, 100k benchmarks & docs site**:
+  - Zero-dependency Node.js Golden Corpus verifier (`conformance/golden/verify_golden.mjs`)
+    wired into `.github/workflows/ci.yml`.
+  - 100,000-row Synthea-style end-to-end scale report (`benchmarks/synthea_style_scale_report.py`
+    and `docs/BENCHMARKS.md`) and HuggingFace/RAG loader cookbook (`examples/cookbook_huggingface_rag_loader.py`).
+  - GitHub Pages MkDocs Material workflow (`.github/workflows/docs.yml`, `mkdocs.yml`, `docs/index.md`)
+    and GitHub Issue/PR templates.
+
 ## [1.4.0] - 2026-12-02
 
 ### Added
