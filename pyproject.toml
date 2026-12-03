@@ -54,8 +54,7 @@ dev = ["pytest>=8", "jsonschema>=4.18", "fhir.resources>=7.1", "build>=1.2", "ru
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["unicare_align*"]
-[project.scripts]
-unicare-align = "unicare_align.cli:main"
+
 [tool.setuptools.package-data]
 unicare_align = ["py.typed"]
 "unicare_align.schemas" = ["*.json"]
