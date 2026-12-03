@@ -271,11 +271,15 @@ from .omop import (
     omop_surrogate_id,
 )
 from .arrow_bridge import (
+    PARQUET_DEID_RULES_VERSION,
+    ParquetDeidReport,
     deidentify_arrow,
+    deidentify_parquet_stream,
     detect_drift_arrow,
     iter_arrow_batches_as_dicts,
     profile_arrow,
     split_arrow,
+    stream_fhir_ndjson_to_omop_parquet,
     write_omop_parquet,
 )
 from .omop_bulk import (
@@ -557,6 +561,10 @@ __all__ = [
     "iter_arrow_batches_as_dicts",
     "profile_arrow",
     "split_arrow",
+    "PARQUET_DEID_RULES_VERSION",
+    "ParquetDeidReport",
+    "deidentify_parquet_stream",
+    "stream_fhir_ndjson_to_omop_parquet",
     "write_omop_parquet",
     "OMOP_BULK_RULES_VERSION",
     "OMOP_TABLES",

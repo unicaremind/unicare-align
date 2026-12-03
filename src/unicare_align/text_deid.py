@@ -37,7 +37,9 @@ _CN_ID_CHECK = "10X98765432"
 _RE_CN_ID = re.compile(r"(?<!\d)(\d{17}[\dXx])(?!\d)")
 _RE_CN_MOBILE = re.compile(r"(?<!\d)(1[3-9]\d(?:[- ]?\d{4}){2})(?!\d)")
 _RE_US_SSN = re.compile(r"(?<!\d)(\d{3}-\d{2}-\d{4})(?!\d)")
-_RE_EMAIL = re.compile(r"\b([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
+_RE_EMAIL = re.compile(
+    r"(?<![A-Za-z0-9._%+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})(?![A-Za-z0-9.-])"
+)
 _RE_MRN = re.compile(
     r"(?:住院号|病历号|门诊号|就诊号|MRN|Patient\s*ID)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9_-]{3,24})",
     re.IGNORECASE,
