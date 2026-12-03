@@ -305,6 +305,14 @@ from .dataset_lineage import (
     trace_recall_impact,
     verify_lineage_graph,
 )
+from .edf_deid import (
+    EDF_DEID_RULES_VERSION,
+    EdfDeidResult,
+    EdfHeader,
+    build_edf_bytes,
+    deidentify_edf_bytes,
+    parse_edf_header,
+)
 
 __all__ = [
     "__version__",
@@ -570,4 +578,10 @@ __all__ = [
     "trace_provenance",
     "trace_recall_impact",
     "verify_lineage_graph",
+    "EDF_DEID_RULES_VERSION",
+    "EdfDeidResult",
+    "EdfHeader",
+    "build_edf_bytes",
+    "deidentify_edf_bytes",
+    "parse_edf_header",
 ]
